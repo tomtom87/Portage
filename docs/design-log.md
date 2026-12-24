@@ -4432,3 +4432,24 @@ trial. It got `answered` with exit 0, the same monthly auto-pay answer as in
 §72, six links and an info `partial_answer`. The free-trial half is still
 unanswered. The `capabilities_incompatible` refusal from §72 is gone, so ask
 now works for anyone on the default profile.
+
+## 74. Third-party checks are a hook, not integrations (2026-12-24)
+
+Two vendors asked to be wired into the buying flow: a signed conformity
+check (issue #196) and a shop address check (#198). Building either in would
+make Portage choose a vendor and send shoppers' checkouts there. `checks`
+runs any approved command instead, and vendors ship their own adapters.
+
+It is not another `Decision::ModelBackends` backend. That layer takes one
+backend and thresholds a probability, so a vendor there would replace Jev
+rather than run beside it, and a verdict isn't a probability. An exit status
+is the smallest contract any language can meet.
+
+Checks get `ConfidenceState`'s allowlisted summary, not the raw checkout, so
+a vendor that needs more has to adapt. They run after every built-in gate and
+fail closed. They also run on dry runs, flagging only, because a checkout the
+store escalates is handed off before the real run reaches them. `stage` tells
+a check which run it is in.
+
+Release set 0.26.0 carries it: `portage-cli` 0.18.0 and the `buy` plugin
+0.12.0. `server.json` goes from 0.20.0 to 0.21.0.
