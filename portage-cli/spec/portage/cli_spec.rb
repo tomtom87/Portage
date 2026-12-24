@@ -559,7 +559,8 @@ RSpec.describe Portage::Cli do
         expect(calls.length).to eq(1)
         expect(calls.first).to include(url: "https://shop.example", product_id: "p1", query: "cold", qty: 2,
                                        yes: true, quote_total: 2400, quote_currency: "USD",
-                                       quote_store: "https://shop.example", quote_title: "Cold Brew")
+                                       quote_store: "https://shop.example", quote_title: "Cold Brew",
+                                       quote_id: quote["quote_id"])
       end
 
       it "reports Buy's quote_changed refusal with the quote_id, and leaves the quote unspent" do
