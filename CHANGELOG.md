@@ -9,6 +9,10 @@ this project is pre-1.0, so APIs may still shift between minor versions.
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-24
+
+- **Release set:** `portage-cli` 0.19.0. A third-party check now gets a top-level `quote_id` on `buy --quote` runs, so it can tie its own confirmation to one single-use quote; ProveCart asked for a way to do that in issue #196. The ID goes only to the shopper's own approved checks, never to the confidence check's backend, and existing checks keep working. The root `Dockerfile` points at `portage-cli` 0.19.0 and `server.json` (0.22.0) at `portage-mcp:0.19.0`; the store image and `server.store.json` stay put. Every other gem, the `buy` plugin (0.12.0) and the OpenClaw plugin (0.11.0) are unchanged and not released.
+
 ## [0.26.0] - 2026-12-24
 
 - **Release set:** `portage-cli` 0.18.0 and the `buy` plugin 0.12.0. A shopper can now plug their own checks into `portage buy`: `checks` in `~/.portage/config.json` names approved commands that read a limited checkout summary and can hold a purchase (`check_held`), never approve one. It is vendor-neutral, off by default, and Portage ships no checks; it answers issues #196 and #198 without wiring in either service. The `buy` skill covers the new outcome and tells agents never to edit the `checks` config. `portage-cli` also stops reporting a hand-off agent that exits without reading its input as a failed delivery. The buyer image and registry entry point at the new CLI. Every other gem and the OpenClaw plugin (0.11.0) are unchanged and not released; its generic outcome handling covers `check_held`.
