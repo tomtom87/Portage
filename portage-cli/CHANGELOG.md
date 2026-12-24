@@ -6,6 +6,8 @@ pre-1.0, so APIs may still shift between minor versions.
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-24
+
 - **Added: `quote_id` in what `checks` receive.** On a `buy --quote` run, the JSON on stdin now has a top-level `quote_id`, so a check can tie its answer to one single-use quote. Absent on other runs, and never sent to the confidence check's backend.
 
 ## [0.18.0] - 2026-12-24
