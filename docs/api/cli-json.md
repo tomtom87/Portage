@@ -319,7 +319,7 @@ An entry without `"approved": true` never runs (`portage doctor` flags it).
 
 To write one:
 
-- **Input:** one JSON object on stdin: the summary in the table above, plus `stage`, `"dry_run"` or `"buy"`. A check that only cares about real purchases can exit `0` on `dry_run`. Amounts are in minor units.
+- **Input:** one JSON object on stdin: the summary in the table above, plus `stage`, `"dry_run"` or `"buy"`, and, on `--quote` runs only, `quote_id` (the single-use quote being bought; the confidence backend never gets it). A check that only cares about real purchases can exit `0` on `dry_run`. Amounts are in minor units.
 - **Answer:** exit `0` to let it through. Any other exit holds the purchase, with stderr (or stdout, if stderr is empty) as the reason, cut to 200 characters.
 - **Environment:** only `PATH`, `HOME`, `LANG`, `LC_ALL`, `TERM`, `TMPDIR` and `TZ`. Read your own API key from your own file.
 - **Limits:** 30 seconds. A check that times out, crashes or can't start holds the purchase.

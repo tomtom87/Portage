@@ -827,6 +827,15 @@ RSpec.describe Portage::Cli::Buy do
         expect(report[:decisions][:checks]).to include(proceed: true)
       end
 
+      it "sends the quote id on a quote run, and no quote_id key otherwise" do
+        configure_check("cat >&2; exit 1")
+        quoted, = buy(checkout: priced_checkout, quote_id: "qt_5c0d1e2f3a4b", dry_run: true)
+        unquoted, = buy(checkout: priced_checkout, dry_run: true)
+
+        expect(quoted[:warnings].last).to include('"quote_id":"qt_5c0d1e2f3a4b"')
+        expect(unquoted[:warnings].last).not_to include("quote_id")
+      end
+
       it "sends nothing once an earlier gate has held the purchase" do
         configure_check("exit 1")
         report, = buy(checkout: priced_checkout, confidence_check: confidence_check(noul: 0.1))
@@ -943,8 +952,10 @@ RSpec.describe Portage::Cli::Buy do
       it "sends the approved quote's pinned fields on a --quote run" do
         sent = []
         buy_sending(loaded_checkout, sent, product_id: "v1", quote_total: 2700, quote_currency: "USD",
-                                           quote_store: "https://shop.example", quote_title: "Cold Brew 1L")
+                                           quote_store: "https://shop.example", quote_title: "Cold Brew 1L",
+                                           quote_id: "qt_5c0d1e2f3a4b")
 
+        expect(sent.first).not_to include("qt_5c0d1e2f3a4b")
         expect(JSON.parse(sent.first)["approved_quote"]).to eq(
           "store" => "https://shop.example", "product_id" => "v1", "title" => "Cold Brew 1L", "quantity" => 1,
           "total" => 2700, "currency" => "USD"

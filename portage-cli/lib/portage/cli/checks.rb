@@ -14,9 +14,10 @@ module Portage
     #   }
     #
     # Contract: one JSON object on stdin (ConfidenceState's allowlisted
-    # summary plus `stage`, "dry_run" or "buy"). Exit 0 lets it through. Any
-    # other exit holds it, with stderr (else stdout) as the reason. The
-    # process gets HandoffAgents::Command's scrubbed environment and timeout.
+    # summary plus `stage`, "dry_run" or "buy", and `quote_id` on a
+    # `buy --quote` run). Exit 0 lets it through. Any other exit holds it,
+    # with stderr (else stdout) as the reason. The process gets
+    # HandoffAgents::Command's scrubbed environment and timeout.
     #
     # Additive only, and fails closed: Buy runs these after every gate of its
     # own, so a pass never allows what those would stop, and a check that

@@ -476,7 +476,7 @@ module Portage
       buy = parsed[:buy]
       buy.merge!(qty: quote["qty"], product_id: quote["product_id"], query: quote["query"].to_s)
       buy.merge!(quote_total: quote["total"], quote_currency: quote["currency"], quote_store: quote["store"],
-                 quote_title: quote["title"])
+                 quote_title: quote["title"], quote_id: quote["quote_id"])
       execute_buy(parsed, quote["store"])
     end
 

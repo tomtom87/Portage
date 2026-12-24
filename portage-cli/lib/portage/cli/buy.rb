@@ -128,13 +128,16 @@ module Portage
       # @param quote_title [String, nil] its title — set by `buy --quote`
       #   alongside quote_total:. Only the confidence check reads them: they
       #   go into its `approved_quote` (see #confidence_quote).
+      # @param quote_id [String, nil] the approved quote's id. Sent only to
+      #   the shopper's own Checks, never to the confidence check's backend.
       # rubocop:disable Metrics/ParameterLists, Metrics/MethodLength, Metrics/AbcSize -- all keywords; one per flag, plus
       # injectable collaborators, each assigned to its own ivar
       def initialize(url:, query:, qty: 1, payment_token: nil, yes: false, dry_run: false, product_id: nil,
                      auto_open: nil, notify_webhook: nil, handoff_target: nil, confidence_check: nil,
                      transaction_log: nil, max_price: nil, webmcp_bridge: nil, webmcp_mappings: nil,
                      webmcp_mapping_confirm: nil, autofill: nil, webmcp_autofill_confirm: nil, json: false,
-                     quote_total: nil, quote_currency: nil, quote_store: nil, quote_title: nil)
+                     quote_total: nil, quote_currency: nil, quote_store: nil, quote_title: nil,
+                     quote_id: nil)
         # rubocop:enable Metrics/ParameterLists, Metrics/MethodLength, Metrics/AbcSize
         raw = url.to_s.strip
         @uri = URI.parse(raw =~ %r{\Ahttps?://}i ? raw : "https://#{raw}")
@@ -159,6 +162,7 @@ module Portage
         @quote_currency = quote_currency
         @quote_store = quote_store
         @quote_title = quote_title
+        @quote_id = quote_id
         @webmcp_bridge = webmcp_bridge
         @decisions = {}
       end
@@ -1288,9 +1292,13 @@ module Portage
 
       # Sends the same allowlisted summary the confidence check does, never
       # the payment token, the address or contact details. `stage` lets a
-      # check that only cares about real purchases pass a dry run.
+      # check that only cares about real purchases pass a dry run, and
+      # `quote_id` (only on `buy --quote`) lets one tie its answer to the
+      # single-use quote being bought.
       def decide_checks(checkout, warnings, stage:)
-        verdict = (@checks ||= Checks.new).call { { "stage" => stage }.merge(confidence_state(checkout, warnings)) }
+        verdict = (@checks ||= Checks.new).call do
+          { "stage" => stage, "quote_id" => @quote_id }.compact.merge(confidence_state(checkout, warnings))
+        end
         @decisions[:checks] = verdict if verdict
         verdict
       end
