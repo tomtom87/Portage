@@ -10,6 +10,7 @@ require_relative "setting"
 require_relative "decisions"
 require_relative "confidence_check"
 require_relative "confidence_state"
+require_relative "checks"
 require_relative "checkout_handoff"
 require_relative "money"
 require_relative "notifier"
@@ -581,7 +582,22 @@ module Portage
         return quote_changed_report("webmcp", products, cart, warnings) if quote_exceeded?(cart)
         return webmcp_cart_mismatch_report(products, cart, warnings) if warnings.any?
 
-        webmcp_low_confidence_report(products, cart)
+        webmcp_gate_held_report(products, cart)
+      end
+
+      # The opt-in gates, shared by both WebMCP hand-offs: the confidence
+      # check, then the shopper's own Checks.
+      def webmcp_gate_held_report(products, cart)
+        webmcp_low_confidence_report(products, cart) || webmcp_check_held_report(products, cart)
+      end
+
+      def webmcp_check_held_report(products, cart)
+        verdict = decide_checks(cart, [], stage: "buy")
+        return nil if verdict.nil? || verdict[:proceed]
+
+        handoff_report("webmcp", products, cart.merge("continue_url" => webmcp_cart_page_url), [],
+                       outcome: "check_held",
+                       message: "#{check_held_message(verdict)} Checkout wasn't opened, and nothing was autofilled.")
       end
 
       # A hold here points at the store's cart page, like the mismatch stop:
@@ -1108,7 +1124,7 @@ module Portage
       # preset flow's does, so nothing is sent to a `profile` target's checkout.
       # No backend named: straight to the hand-off, as before.
       def webmcp_handoff_checkout_report(source, products, checkout, warnings)
-        webmcp_low_confidence_report(products, checkout) ||
+        webmcp_gate_held_report(products, checkout) ||
           webmcp_handoff_report(source, products, checkout, warnings)
       end
 
@@ -1245,17 +1261,43 @@ module Portage
         @transaction_log ||= Portage::Ucp::Support::TransactionLog.new
       end
 
-      # nil when both pre-completion gates pass; otherwise the report for
-      # the first one that held the purchase.
+      # nil when every pre-completion gate passes; otherwise the report for
+      # the first one that held the purchase. Checks go last, so a third
+      # party is only sent a checkout everything else let through.
       def held_report(source, products, checkout, warnings)
         policy = decide_policy(checkout)
         return policy_blocked_report(source, products, checkout, warnings, policy) unless policy[:allowed]
 
         confidence = decide_confidence(checkout, warnings)
-        return nil if confidence.nil? || confidence[:proceed]
+        unless confidence.nil? || confidence[:proceed]
+          return handoff_report(source, products, checkout, warnings, outcome: "low_confidence",
+                                                                      message: low_confidence_message(confidence))
+        end
 
-        handoff_report(source, products, checkout, warnings, outcome: "low_confidence",
-                                                             message: low_confidence_message(confidence))
+        check_held_report(source, products, checkout, warnings)
+      end
+
+      def check_held_report(source, products, checkout, warnings)
+        verdict = decide_checks(checkout, warnings, stage: "buy")
+        return nil if verdict.nil? || verdict[:proceed]
+
+        handoff_report(source, products, checkout, warnings,
+                       outcome: "check_held",
+                       message: "#{check_held_message(verdict)} Visit the link to review and finish it yourself.")
+      end
+
+      # Sends the same allowlisted summary the confidence check does, never
+      # the payment token, the address or contact details. `stage` lets a
+      # check that only cares about real purchases pass a dry run.
+      def decide_checks(checkout, warnings, stage:)
+        verdict = (@checks ||= Checks.new).call { { "stage" => stage }.merge(confidence_state(checkout, warnings)) }
+        @decisions[:checks] = verdict if verdict
+        verdict
+      end
+
+      def check_held_message(verdict)
+        "Held by #{verdict[:check] ? "the #{verdict[:check]} check" : 'your checks config'} — not completed: " \
+          "#{verdict[:error]}"
       end
 
       # The buyer's own spend policy (`portage policy set`), checked through
@@ -1608,17 +1650,27 @@ module Portage
       # before anyone approves a quote for it.
       def dry_run_report(source, products, checkout, warnings = [], escalates: false)
         message = "Dry run — checkout created but not completed."
-        extra = {}
-        if escalates
-          message += " The store needs the shopper to finish this checkout, so a real run hands it off."
-          extra[:handoff_expected] = true
-        end
+        message += " The store needs the shopper to finish this checkout, so a real run hands it off." if escalates
+        extra = escalates ? { handoff_expected: true } : {}
         if warnings.any?
           message += " It doesn't match the request (#{warnings.join(' ')}), so a real purchase would stop " \
                      "with checkout_mismatch."
           extra[:checkout_mismatch] = true
+        elsif (held = dry_run_check_hold(checkout))
+          # Also a warning: `needs_approval` keeps those but replaces the message.
+          warnings += [held]
+          message += " #{held}"
+          extra[:check_held] = true
         end
         checkout_report(source, products, checkout, outcome: "dry_run", warnings: warnings, message: message, **extra)
+      end
+
+      # Checks run on a dry run too, flagging rather than stopping, like a
+      # mismatch does. Most purchases end in a hand-off that never reaches
+      # #held_report, so this is where the shopper hears about those stores.
+      def dry_run_check_hold(checkout)
+        verdict = decide_checks(checkout, [], stage: "dry_run")
+        check_held_message(verdict) if verdict && !verdict[:proceed]
       end
 
       def confirmation_needed_report(source, products, checkout, warnings = [])

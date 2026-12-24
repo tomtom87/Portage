@@ -259,7 +259,7 @@ Most stores don't let a third party complete payment, so most runs end in a hand
 | Done | `purchased` | Report the order and total. Offer to track it. |
 | Needs the person | `dry_run`, `needs_confirmation`, `needs_pick`, `needs_approval` | Show the choices or total and ask, then relay the answer. |
 | Price moved | `quote_changed` | Nothing was bought. Show both totals, dry-run again for a new quote and ask again. |
-| Hand-off | `requires_escalation`, `permission_denied`, `no_payment_token`, `express_stop`, `low_confidence` | "Your cart is ready at <store>. Open <checkout_url> to review and pay." Don't retry. |
+| Hand-off | `requires_escalation`, `permission_denied`, `no_payment_token`, `express_stop`, `low_confidence`, `check_held` | "Your cart is ready at <store>. Open <checkout_url> to review and pay." Don't retry. |
 | Hand-off only | `handoff_only` | Give `checkout_url` and the legal notice. Never automate the site. |
 | Blocked | `policy_blocked`, `checkout_mismatch` (any mismatch stops a real run before payment; a `dry_run` flags one with `checkout_mismatch: true`) | Explain why, using `decisions` and `warnings`. Don't work around it. After a mismatch, dry-run again for a new quote and ask again. |
 | Can't buy here | `browse_only`, `no_match`, `dead_end` | Say so, suggest another store. Never scrape. |

@@ -968,6 +968,18 @@ model backends live there. Use `portage-ucp-decision` 0.1.2 or newer: it
 rejects a backend answer that isn't a probability between 0 and 1, where
 0.1.1 let an answer above 1 clear any threshold.
 
+**Your own checks.** `~/.portage/config.json`'s `"checks"` runs any command you approve before a
+purchase completes, and on every dry run:
+
+```json
+{ "checks": { "acme": { "command": ["acme-portage-check"], "approved": true } } }
+```
+
+It gets a JSON checkout summary on stdin (never your address, contact details
+or payment token). Exit `0` passes; anything else, a timeout included, holds
+the purchase. A check can only add a stop. Portage ships none. The contract is
+in `docs/api/cli-json.md`, "checks".
+
 Every `portage buy` report carries an `outcome`, so a script or agent loop
 can branch on data rather than on the message text. The text output leads
 with the same value, as `[outcome]`.
@@ -982,6 +994,7 @@ with the same value, as `[outcome]`.
 | `no_payment_token` | No `--payment-token` and no default payment method. | yes |
 | `policy_blocked` | Your spend policy denied it; `decisions.policy.reason` says why. | yes |
 | `low_confidence` | The confidence gate held it (before a `--yes` completion, or before a WebMCP hand-off to checkout, preset or not). | yes |
+| `check_held` | One of your own `checks` held it; `decisions.checks` says which and why. See "Your own checks" above. | yes |
 | `permission_denied` | The store doesn't let this agent complete checkout. | yes |
 | `handoff_only` | Tier C: Amazon or another hand-off-only host. `legal_notice` explains why; see "Hand-off targets and hand-off-only hosts". | yes (built, never fetched) |
 | `store_refused` | The store refused a cart/checkout call (e.g. sold out). | when the store gave one |

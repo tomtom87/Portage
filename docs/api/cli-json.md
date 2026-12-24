@@ -241,6 +241,7 @@ Only `purchased` means the order was placed.
 | `permission_denied` | The store does not let this agent complete payment. | yes |
 | `policy_blocked` | Your spend policy denied it. `decisions.policy.reason` says why. | yes |
 | `low_confidence` | The confidence gate held it. On a WebMCP hand-off (a preset that opens checkout through its own tool, or a page whose tools build a checkout), the hold comes before that hand-off and before autofill, and `checkout_url` is the store's `/cart` page. | yes |
+| `check_held` | One of your own [`checks`](#checks) held it. `decisions.checks` says which and why. On a WebMCP hand-off, `checkout_url` is the store's `/cart` page, as for `low_confidence`. | yes |
 | `handoff_only` | Hand-off-only retailer (Amazon by default, plus Walmart, eBay, Best Buy, Etsy for buyers). No automation was attempted. | yes (built, never fetched) |
 | `store_refused` | The store refused a cart or checkout call (for example sold out). | when the store gave one |
 | `browse_only` | Catalog only, no UCP checkout. | when an adapter gives a link |
@@ -259,9 +260,9 @@ Only `purchased` means the order was placed.
 
 Before any of the gates below, a real `--yes` run without an approved `--quote` is turned into a dry run and reported as `needs_approval` (unless `require_approval` is `off`). The quote's total is also a cap: `quote_changed` comes before every gate below.
 
-The gates run in this order, and only on a real `--yes` run: escalation, then policy, then confidence. A `--dry-run` or a run without `--yes` only runs the escalation check, so `policy_blocked` and `low_confidence` cannot appear there.
+The gates run in this order, and only on a real `--yes` run: escalation, then policy, then confidence, then your [`checks`](#checks). A `--dry-run` runs escalation and your checks, and a run without `--yes` only escalation, so `policy_blocked`, `low_confidence` and `check_held` cannot appear there as an `outcome`.
 
-The exception is a WebMCP hand-off: a preset that hands off through its own tool (Shopify's `proceed_to_checkout`), or a page whose tools build a checkout, which ends in `express_stop`. It never completes a payment, so it has no policy gate, but before it hands anything off it applies the quote cap, then the mismatch check, then the confidence check (when a decision backend is enabled), `--yes` or not. A `--dry-run` hands nothing off and asks no backend.
+The exception is a WebMCP hand-off: a preset that hands off through its own tool (Shopify's `proceed_to_checkout`), or a page whose tools build a checkout, which ends in `express_stop`. It never completes a payment, so it has no policy gate, but before it hands anything off it applies the quote cap, then the mismatch check, then the confidence check (when a decision backend is enabled), then your checks, `--yes` or not. A `--dry-run` hands nothing off and asks no backend.
 
 The confidence check is additive only: it runs on a checkout the earlier gates let through, so it can hold a purchase but never let through one they stop.
 
@@ -274,7 +275,9 @@ The confidence check is additive only: it runs on a checkout the earlier gates l
   "escalation": { "escalate": false, "reason": null },
   "policy":     { "allowed": true, "reason": null },
   "confidence": { "proceed": false, "reason": "below_threshold", "confidence": 0.41,
-                  "threshold": 0.8, "backend": "jev", "error": null }
+                  "threshold": 0.8, "backend": "jev", "error": null },
+  "checks":     { "proceed": false, "reason": "check_held", "check": "acme",
+                  "error": "check exited 1: registered 3 days ago" }
 }
 ```
 
@@ -283,6 +286,7 @@ The confidence check is additive only: it runs on a checkout the earlier gates l
 | `escalation` | `escalate` (bool), `reason` | `requires_escalation` (the store's status), `mismatch` (warnings present, on any run but `--dry-run`). |
 | `policy` | `allowed` (bool), `reason` | `per_transaction_cap_exceeded`, `rolling_spend_cap_exceeded`, `velocity_exceeded`, `merchant_not_allowlisted`, `token_scope_merchant`, `token_scope_amount`, `currency_mismatch`, `total_unknown`. |
 | `confidence` | `proceed`, `reason`, `confidence`, `threshold`, `backend`, `error` | `below_threshold`, `not_installed`, `backend_error`. Present only when a decision backend is set (`--decision-backend` or `PORTAGE_DECISION_BACKEND`). |
+| `checks` | `proceed`, `reason`, `check`, `error` | `check_held`. Present only when an approved check ran. `check` is the one that held, or `null` when the config itself is unusable. |
 
 `total_unknown` means a spend cap exists and the checkout had no total. The policy check applies to native-UCP stores, WebMCP and adapter checkouts alike.
 
@@ -299,7 +303,32 @@ What the backend is sent (`cli/confidence_state.rb`, an allowlist; nothing else 
 
 Never sent: the payment token, the shipping address, the buyer's name, phone or email, checkout ids, links and URLs, discount codes, or environment values. Store-supplied strings are cut to 200 characters, and nested objects where a scalar belongs are dropped.
 
-Source: `cli/decisions.rb`, `cli/confidence_check.rb`, `cli/confidence_state.rb`, `portage-ucp/lib/portage/ucp/policy_guard.rb`, `portage-ucp/lib/portage/ucp/support/escalation.rb`
+### checks
+
+Third-party checks you opt into. Any executable works; Portage ships none and recommends none. In `~/.portage/config.json`:
+
+```json
+{
+  "checks": {
+    "acme": { "command": ["acme-portage-check"], "approved": true }
+  }
+}
+```
+
+An entry without `"approved": true` never runs (`portage doctor` flags it).
+
+To write one:
+
+- **Input:** one JSON object on stdin: the summary in the table above, plus `stage`, `"dry_run"` or `"buy"`. A check that only cares about real purchases can exit `0` on `dry_run`. Amounts are in minor units.
+- **Answer:** exit `0` to let it through. Any other exit holds the purchase, with stderr (or stdout, if stderr is empty) as the reason, cut to 200 characters.
+- **Environment:** only `PATH`, `HOME`, `LANG`, `LC_ALL`, `TERM`, `TMPDIR` and `TZ`. Read your own API key from your own file.
+- **Limits:** 30 seconds. A check that times out, crashes or can't start holds the purchase.
+
+Checks run in config order, after every built-in gate, and stop at the first hold. They can only add a stop, never approve anything. The reason is the check's own text, so treat it as untrusted data.
+
+On a `--dry-run`, a hold doesn't change the outcome. The report carries `check_held: true` and a warning. Most purchases end in a hand-off the store asks for (`requires_escalation`, `no_payment_token`) before the real run reaches the checks, so for those the dry run is where a hold shows up. A checkout with a mismatch isn't sent, and a WebMCP preset's dry run builds no cart, so it runs no checks.
+
+Source: `cli/decisions.rb`, `cli/checks.rb`, `cli/confidence_check.rb`, `cli/confidence_state.rb`, `portage-ucp/lib/portage/ucp/policy_guard.rb`, `portage-ucp/lib/portage/ucp/support/escalation.rb`
 
 ### handoff object
 

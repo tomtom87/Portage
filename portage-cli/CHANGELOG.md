@@ -6,6 +6,9 @@ pre-1.0, so APIs may still shift between minor versions.
 
 ## [Unreleased]
 
+- **Added: `checks`, vendor-neutral third-party checks on a purchase.** `~/.portage/config.json`'s new `checks` names commands the shopper approved (`"approved": true`). Each gets the confidence check's allowlisted checkout summary plus `stage` (`dry_run` or `buy`) as JSON on stdin, with a scrubbed environment and a 30-second timeout. Exit `0` passes; anything else holds the purchase with the new `check_held` outcome and the check's own reason in `decisions.checks`. They run after every built-in gate, so they can only add a stop. A dry run flags a hold with `check_held: true` and a warning instead of stopping. Off by default, and Portage ships no checks. `portage doctor` flags an entry that isn't approved or has no command.
+- **Fix: an `agent:<name>` command that exits without reading its input is judged by its exit status.** It could be reported as a failed delivery (`Broken pipe`) even when it exited `0`.
+
 ## [0.17.0] - 2026-11-25
 
 - **Added: `portage ask <url> "question"`.** Puts a question to a store that advertises UCP `ask` (`dev.ucp.common.ask`) and prints its answer, links, messages and conversation ID. `--product-id` (repeatable) grounds the question, `--conversation ID` continues an earlier one, `--json` prints `{ url, query, ids, answer, links, conversation, messages, outcome, message }` with `outcome` `answered`, `not_offered`, `handoff_only` or `error`. Exits `0` only for `answered`. A store that doesn't advertise ask gets no request; a store's refusal is printed with its own code and text. Read-only: nothing acts on the answer. Takes the `--proxy*` flags. Needs `portage-ucp-client` with `Session#ask`. An error sent with HTTP 200 (`ucp.status: "error"` and no answer, as AirShelf does) is reported as `error` with the store's code, not as an empty answer.
