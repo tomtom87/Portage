@@ -434,9 +434,9 @@ module Portage
                          "quote is approved under the shopper's policy (outcome needs_approval: go back to " \
                          "approve_quote, or the shopper approves in their terminal under a person-level " \
                          "policy), and stops with quote_changed, checkout_mismatch, policy_blocked, " \
-                         "low_confidence or check_held rather than overspend; show those to the shopper and never retry " \
-                         "blindly. Charges the shopper's enrolled payment method at most the quoted total " \
-                         "and uses up the quote; it cannot be undone from here. Only outcome purchased " \
+                         "low_confidence or check_held rather than overspend; show those to the shopper " \
+                         "and never retry blindly. Charges the shopper's enrolled payment method at most the " \
+                         "quoted total and uses up the quote; it cannot be undone from here. Only outcome purchased " \
                          "means bought: after any error check list_orders before retrying. Hand-off " \
                          "outcomes carry a checkout_url for the shopper to pay. #{UNTRUSTED}",
             properties: { quote_id: QUOTE_ID.merge(description: "Approved quote id (qt_...).") },
