@@ -58,10 +58,10 @@ Run `mcp-publisher validate`, then `mcp-publisher publish` for `server.json` and
 
 Use Claude in Chrome (the user is logged in). Glama does not use our `Dockerfile`.
 
-1. Open `admin/repository` and press Sync Server until Last known commit equals the merge sha. Do this first: the Dockerfile page pins whatever head it loaded with.
-2. Open `glama.ai/mcp/servers/tomtom87/Portage/admin/dockerfile` (reload it after the sync and check Pinned commit SHA shows the merge sha). Edit the Build steps code editor so it reads `gem install --no-document portage-cli:<ver>`. It is a div, not a textarea: click the line, press End, use the arrow keys, retype. The editor does not autosave: press **Build** (a test build) to save it, and wait for it to pass.
+1. Update the build step first, once the new `portage-cli` is on RubyGems. Syncing makes Auto-Release build the new GitHub release straight away with whatever build step is saved (0.26.0 shipped with the old `portage-cli` this way). Open `glama.ai/mcp/servers/tomtom87/Portage/admin/dockerfile` and edit the Build steps code editor so it reads `gem install --no-document portage-cli:<ver>`. It is a div, not a textarea: click the line, press End, use the arrow keys, retype. Leave Pinned commit SHA empty. The editor does not autosave: press **Build** (a test build) to save it, and wait for it to pass. This build may still use the previous commit; that's fine, the gem comes from RubyGems.
+2. Open `admin/repository` and press Sync Server until Last known commit equals the merge sha.
 3. Glama's Auto-Release then builds a release named after the GitHub tag. Do not press Build & Release: it creates a stray extra release.
-4. On `admin/releases`, confirm the build test log shows the new commit, the new `portage-cli` version and the new `serverInfo` version.
+4. On `admin/releases`, confirm the build test log shows the new commit, the new `portage-cli` version and the new `serverInfo` version. If the release has the wrong version, fix the build step, press Build, and after asking, use Create Release on the passing test (the next patch version, on Glama only).
 
 ## Finish
 
