@@ -804,6 +804,47 @@ RSpec.describe Portage::Cli::Buy do
       expect(check).not_to have_received(:call)
     end
 
+    describe "the shopper's own checks" do
+      def configure_check(script)
+        Portage::Cli::Config.load.set("checks", { "acme" => { "command" => ["sh", "-c", script], "approved" => true } })
+      end
+
+      it "holds the purchase and hands off the checkout, never completing it" do
+        configure_check("echo 'on a scam list' >&2; exit 1")
+        report, session = buy(checkout: priced_checkout)
+
+        expect(report[:outcome]).to eq("check_held")
+        expect(report[:message]).to include("acme", "on a scam list")
+        expect(report[:decisions][:checks]).to include(proceed: false, reason: "check_held", check: "acme")
+        expect(session).not_to have_received(:complete_checkout)
+      end
+
+      it "completes when the check passes" do
+        configure_check("grep -q '\"stage\":\"buy\"'")
+        report, = buy(checkout: priced_checkout)
+
+        expect(report[:outcome]).to eq("purchased")
+        expect(report[:decisions][:checks]).to include(proceed: true)
+      end
+
+      it "sends nothing once an earlier gate has held the purchase" do
+        configure_check("exit 1")
+        report, = buy(checkout: priced_checkout, confidence_check: confidence_check(noul: 0.1))
+
+        expect(report[:outcome]).to eq("low_confidence")
+        expect(report[:decisions]).not_to have_key(:checks)
+      end
+
+      it "flags a dry run without stopping it, never sending the payment token" do
+        configure_check("cat >&2; exit 1")
+        report, = buy(checkout: priced_checkout, dry_run: true)
+
+        expect(report).to include(outcome: "dry_run", check_held: true)
+        expect(report[:warnings].last).to include("Held by the acme check", '"stage":"dry_run"')
+        expect(report[:warnings].last).not_to include("tok_1")
+      end
+    end
+
     describe "what the confidence check sends to the backend" do
       let(:variant_product) do
         { "id" => "p1", "title" => "Cold Brew",
@@ -1404,6 +1445,15 @@ RSpec.describe Portage::Cli::Buy do
         expect(report[:outcome]).to eq("express_stop")
         expect(report[:checkout_url]).to eq("https://shop.example/cart/c/chk_1")
         expect(report[:decisions][:confidence]).to include(proceed: true)
+      end
+
+      it "holds with check_held at the cart page when the shopper's own check fails" do
+        Portage::Cli::Config.load.set("checks", { "acme" => { "command" => ["false"], "approved" => true } })
+        report, page = run_with(confidence_check(noul: 0.95))
+
+        expect(report[:outcome]).to eq("check_held")
+        expect(report[:checkout_url]).to eq("https://shop.example/cart")
+        expect(page).not_to have_received(:navigate).with("https://shop.example/cart/c/chk_1")
       end
 
       it "hands off unchanged with no backend named, asking nothing" do

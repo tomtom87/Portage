@@ -70,21 +70,24 @@ module Portage
         # never PORTAGE_*, a payment/API key, or a shipping variable.
         ENV_ALLOWLIST = %w[PATH HOME LANG LC_ALL TERM TMPDIR TZ].freeze
 
-        def initialize(argv)
+        # @param label [String] what failure messages call this command —
+        #   Checks runs its commands through here too.
+        def initialize(argv, label: "agent command")
           @argv = Array(argv).map(&:to_s)
+          @label = label
         end
 
         def call(payload)
-          return "agent command is empty" if @argv.empty?
+          return "#{@label} is empty" if @argv.empty?
 
           stdout, stderr, status = run(payload)
           return nil if status&.success?
 
-          "agent command exited #{status&.exitstatus.inspect}: #{excerpt(stderr, stdout)}"
+          "#{@label} exited #{status&.exitstatus.inspect}: #{excerpt(stderr, stdout)}"
         rescue Timeout::Error
-          "agent command timed out after #{TIMEOUT}s"
+          "#{@label} timed out after #{TIMEOUT}s"
         rescue StandardError => e
-          "agent command failed: #{e.message}"
+          "#{@label} failed: #{e.message}"
         end
 
         private
@@ -142,6 +145,9 @@ module Portage
 
         def write_and_close(stdin, payload)
           stdin.write(JSON.generate(payload))
+        rescue Errno::EPIPE
+          # It exited without reading stdin. Its exit status is the answer.
+          nil
         ensure
           stdin.close
         end

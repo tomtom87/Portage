@@ -144,6 +144,14 @@ RSpec.describe Portage::Cli::Doctor do
     end
   end
 
+  it "flags a configured check that isn't approved, and says nothing with none configured" do
+    find = -> { described_class.new.call.find { |f| f.check == "checks" } }
+    expect(find.call).to be_nil
+
+    Portage::Cli::Config.load.set("checks", { "acme" => { "command" => ["acme"] } })
+    expect(find.call.message).to include("acme won't run")
+  end
+
   describe "the confidence gate's backend" do
     def decision_finding(env)
       with_env({ "JEV_API_KEY" => nil, "TYPESAFE_API_KEY" => nil, "PORTAGE_MIN_CONFIDENCE" => nil }.merge(env)) do

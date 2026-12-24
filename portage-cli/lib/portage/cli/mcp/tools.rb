@@ -433,8 +433,8 @@ module Portage
                          "and said yes and approve_quote recorded it. Portage itself refuses unless the " \
                          "quote is approved under the shopper's policy (outcome needs_approval: go back to " \
                          "approve_quote, or the shopper approves in their terminal under a person-level " \
-                         "policy), and stops with quote_changed, checkout_mismatch, policy_blocked or " \
-                         "low_confidence rather than overspend; show those to the shopper and never retry " \
+                         "policy), and stops with quote_changed, checkout_mismatch, policy_blocked, " \
+                         "low_confidence or check_held rather than overspend; show those to the shopper and never retry " \
                          "blindly. Charges the shopper's enrolled payment method at most the quoted total " \
                          "and uses up the quote; it cannot be undone from here. Only outcome purchased " \
                          "means bought: after any error check list_orders before retrying. Hand-off " \

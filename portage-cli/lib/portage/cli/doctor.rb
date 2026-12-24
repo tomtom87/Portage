@@ -1,6 +1,7 @@
 require "portage/ucp"
 require "uri"
 require_relative "confidence_check"
+require_relative "checks"
 require_relative "user_agent"
 require_relative "proxy_settings"
 require_relative "shipping_profile"
@@ -74,7 +75,7 @@ module Portage
           *@install_doctor.findings,
           dot_env_finding,
           *seller_findings,
-          decision_backend_finding,
+          decision_backend_finding, checks_finding,
           search_backend_finding,
           agent_profile_finding,
           index_finding,
@@ -151,6 +152,11 @@ module Portage
                                message: "#{problem} — until then every `portage buy --yes` is held for the shopper.")
       rescue ArgumentError => e
         Finding.new(check: "decision_backend", message: e.message)
+      end
+
+      def checks_finding
+        problem = Checks.new.configuration_problem
+        problem && Finding.new(check: "checks", message: "~/.portage/config.json checks: #{problem}.")
       end
 
       # `portage buy`/`portage find` with no URL/--store depend on a search
