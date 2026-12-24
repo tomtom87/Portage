@@ -6,6 +6,8 @@ pre-1.0, so APIs may still shift between minor versions.
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-24
+
 - **Added: `checks`, vendor-neutral third-party checks on a purchase.** `~/.portage/config.json`'s new `checks` names commands the shopper approved (`"approved": true`). Each gets the confidence check's allowlisted checkout summary plus `stage` (`dry_run` or `buy`) as JSON on stdin, with a scrubbed environment and a 30-second timeout. Exit `0` passes; anything else holds the purchase with the new `check_held` outcome and the check's own reason in `decisions.checks`. They run after every built-in gate, so they can only add a stop. A dry run flags a hold with `check_held: true` and a warning instead of stopping. Off by default, and Portage ships no checks. `portage doctor` flags an entry that isn't approved or has no command.
 - **Fix: an `agent:<name>` command that exits without reading its input is judged by its exit status.** It could be reported as a failed delivery (`Broken pipe`) even when it exited `0`.
 
