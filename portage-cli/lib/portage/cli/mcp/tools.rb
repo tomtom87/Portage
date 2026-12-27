@@ -172,7 +172,7 @@ module Portage
               secondhand: { type: "boolean",
                             description: "Also search resale marketplaces (eBay, Craigslist, Depop, Vinted, Discogs " \
                                          "and others) for used or collectable items; needs the shopper's own " \
-                                         "Brave, Google or Exa search key. Those are links only, with " \
+                                         "Brave or Exa search key. Those are links only, with " \
                                          "unverified: true and no price, maybe already sold. Ignored with store." },
               max_price: MAX_PRICE_PARAM,
               limit: LIMIT.merge(description: "How many candidate stores to search (ignored with store).")

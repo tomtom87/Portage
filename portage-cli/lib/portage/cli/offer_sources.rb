@@ -90,6 +90,13 @@ module Portage
         nil
       end
 
+      # What a store sent as a price, with anything of the wrong type dropped:
+      # one offer priced in words must not stop the rest being compared.
+      # @return [Array(Integer|nil, String|nil)] minor units and currency.
+      def self.usable_price(amount, currency)
+        [(amount if amount.is_a?(Integer)), (currency.scrub if currency.is_a?(String))]
+      end
+
       # A retailer API's decimal price -> minor units of its currency, or nil
       # when it isn't a number.
       def self.minor_units(price, currency)
@@ -179,7 +186,7 @@ module Portage
           range = product["price_range"]
           return [nil, nil] unless range.is_a?(Hash) && range["min"].is_a?(Hash)
 
-          [range["min"]["amount"], range["min"]["currency"]]
+          OfferSources.usable_price(range["min"]["amount"], range["min"]["currency"])
         end
       end
 
@@ -478,7 +485,7 @@ module Portage
       # Takes only each result's title and URL, never the listing page. So there
       # is no price, and nothing says the item is still for sale (`unverified`).
       class Secondhand
-        KEYS = "BRAVE_SEARCH_API_KEY, EXA_API_KEY, or GOOGLE_CSE_KEY and GOOGLE_CSE_CX".freeze
+        KEYS = "BRAVE_SEARCH_API_KEY or EXA_API_KEY".freeze
         HOSTS = (RESALE_HANDOFF_HOSTS + RETAIL_HANDOFF_HOSTS.grep(/\Aebay\./)).freeze
         # For Brave and Google, which take sites inside the query. Neither
         # documents joining them with OR in its API, so #offer checks every host.
@@ -487,36 +494,14 @@ module Portage
         SITES = "(#{%w[craigslist.org facebook.com/marketplace depop.com vinted.com mercari.com poshmark.com grailed.com
                        discogs.com reverb.com ebay.com].map { |site| "site:#{site}" }.join(' OR ')})".freeze
 
-        # Exa's web search (https://exa.ai/docs/reference/search), which takes
-        # sites as a list. Never asks for `contents`: that would be the listing
-        # page, scraped by someone else.
-        class Exa
-          ENDPOINT = "https://api.exa.ai/search".freeze
-          # Exa's docs don't say whether a bare host covers its subdomains
-          # (newyork.craigslist.org), so ask for both. The rest of Facebook
-          # isn't a marketplace.
-          INCLUDE_DOMAINS = ((HOSTS - %w[facebook.com]).flat_map { |host| [host, "*.#{host}"] } +
-                             %w[facebook.com/marketplace www.facebook.com/marketplace]).freeze
+        # For Exa, which takes sites as a list. Its docs don't say whether a
+        # bare host covers its subdomains (newyork.craigslist.org), so ask for
+        # both. The rest of Facebook isn't a marketplace.
+        DOMAINS = ((HOSTS - %w[facebook.com]).flat_map { |host| [host, "*.#{host}"] } +
+                   %w[facebook.com/marketplace www.facebook.com/marketplace]).freeze
 
-          def initialize(api_key: ENV.fetch("EXA_API_KEY", nil))
-            @api_key = api_key
-          end
-
-          def available? = !@api_key.to_s.empty?
-
-          def results(query, limit: 10)
-            data = SearchBackends.post_json(URI.parse(ENDPOINT), headers: { "x-api-key" => @api_key },
-                                                                 body: { query: query, type: "lite", numResults: limit,
-                                                                         includeDomains: INCLUDE_DOMAINS })
-            Array(data && data["results"]).map { |r| { title: r["title"], url: r["url"] } }
-          end
-        end
-
-        # Exa first: its key is only ever set for this.
-        def initialize(exa: Exa.new, engines: [SearchBackends::Brave.new, SearchBackends::GoogleCse.new])
-          @searches = [[exa, ""], *engines.map do |engine|
-            [engine, " #{SITES}"]
-          end].select { |engine, _| engine.available? }
+        def initialize(searches: SearchBackends.web)
+          @searches = searches
         end
 
         def name = "secondhand"
@@ -525,8 +510,8 @@ module Portage
         # The first search that finds something answers, so one that fails or
         # comes back empty doesn't hide the next.
         def offers(query, **)
-          @searches.each do |engine, sites|
-            found = engine.results("#{query}#{sites}").filter_map { |result| offer(result) }
+          @searches.each do |engine|
+            found = results(engine, query).filter_map { |result| offer(result) }
             return found if found.any?
           rescue StandardError
             next
@@ -535,6 +520,12 @@ module Portage
         end
 
         private
+
+        def results(engine, query)
+          return engine.results(query, domains: DOMAINS) if engine.is_a?(SearchBackends::Exa)
+
+          engine.results("#{query} #{SITES}")
+        end
 
         def offer(result)
           origin = OfferSources.origin_of(result[:url])

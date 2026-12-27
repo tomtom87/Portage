@@ -19,6 +19,7 @@ RSpec.describe Portage::Cli::SearchBackends do
   describe ".default" do
     it "only includes backends whose credentials are present" do
       allow(ENV).to receive(:fetch).and_call_original
+      allow(ENV).to receive(:fetch).with("EXA_API_KEY", nil).and_return(nil)
       allow(ENV).to receive(:fetch).with("BRAVE_SEARCH_API_KEY", nil).and_return(nil)
       allow(ENV).to receive(:fetch).with("GOOGLE_CSE_KEY", nil).and_return(nil)
       allow(ENV).to receive(:fetch).with("GOOGLE_CSE_CX", nil).and_return(nil)
@@ -26,6 +27,35 @@ RSpec.describe Portage::Cli::SearchBackends do
       allow(File).to receive(:readable?).and_return(false)
 
       expect(described_class.default.map(&:name)).to eq(%w[duckduckgo])
+    end
+  end
+
+  it "puts Exa first, then Brave, then Google until its API ends" do
+    keys = { "EXA_API_KEY" => "e", "BRAVE_SEARCH_API_KEY" => "b", "GOOGLE_CSE_KEY" => "g", "GOOGLE_CSE_CX" => "cx" }
+    names = -> { with_env(keys) { described_class.web.map(&:name) } }
+
+    allow(Date).to receive(:today).and_return(Date.new(2026, 12, 31))
+    expect(names.call).to eq(%w[exa brave google_cse])
+
+    allow(Date).to receive(:today).and_return(Date.new(2027, 1, 1))
+    expect(names.call).to eq(%w[exa brave])
+  end
+
+  describe Portage::Cli::SearchBackends::Exa do
+    it "searches the whole web, dropping non-stores, and never asks for page contents" do
+      stub = stub_request(:post, "https://api.exa.ai/search")
+             .with(headers: { "X-Api-Key" => "k" }, body: { query: "snowboard", type: "lite", numResults: 10 })
+             .to_return(body: { results: [{ url: "https://en.wikipedia.org/wiki/Snowboard" },
+                                          { url: "https://shop.example" }] }.to_json)
+
+      expect(described_class.new(api_key: "k").search("snowboard")).to eq(["https://shop.example"])
+      expect(stub).to have_been_requested.once
+    end
+
+    it "returns nothing rather than raising when the key is refused" do
+      stub_request(:post, "https://api.exa.ai/search").to_return(status: 401)
+
+      expect(described_class.new(api_key: "k").search("snowboard")).to eq([])
     end
   end
 
@@ -92,6 +122,17 @@ RSpec.describe Portage::Cli::SearchBackends do
   end
 
   describe Portage::Cli::SearchBackends::GoogleCse do
+    before { allow(Date).to receive(:today).and_return(Date.new(2026, 12, 31)) }
+
+    it "says what to do instead, before and after the API ends, only to someone with its keys" do
+      notice = -> { described_class.new(api_key: "k", cx: "cx").ending_notice }
+
+      expect(notice.call).to include("ends its search API on 2027-01-01", "BRAVE_SEARCH_API_KEY or EXA_API_KEY")
+      allow(Date).to receive(:today).and_return(Date.new(2027, 1, 1))
+      expect(notice.call).to include("ended its search API", "no longer uses")
+      expect(described_class.new(api_key: nil, cx: nil).ending_notice).to be_nil
+    end
+
     it "needs both the key and the engine id" do
       expect(described_class.new(api_key: "k", cx: nil).available?).to be false
       expect(described_class.new(api_key: "k", cx: "cx").available?).to be true

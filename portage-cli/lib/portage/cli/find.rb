@@ -121,11 +121,13 @@ module Portage
         return store_candidate if @store
 
         seen = {}
-        @backends.each do |backend|
-          urls_from(backend).each { |url| add_candidate(seen, backend, url) }
-        end
+        web, free = @backends.partition { |backend| SearchBackends.web?(backend) }
+        free.each { |backend| add_candidates(seen, backend) }
+        web.find { |backend| add_candidates(seen, backend).any? }
         seen.values.first(@limit)
       end
+
+      def add_candidates(seen, backend) = urls_from(backend).each { |url| add_candidate(seen, backend, url) }
 
       # `--store`: the one candidate is the named store itself. A hand-off-only
       # host stays a candidate, flagged, so #probe_candidates never fetches it.
@@ -292,7 +294,9 @@ module Portage
       # never a raw Portage::Ucp::Product struct (same posture as
       # Buy#product_id_of), and it carries a `price_range` rather than a
       # scalar price.
-      def price_of(product)
+      def price_of(product) = OfferSources.usable_price(*raw_price_of(product))
+
+      def raw_price_of(product)
         range = field(product, "price_range")
         return [money_amount(range["min"]), range["min"]["currency"]] if range.is_a?(Hash) && range["min"].is_a?(Hash)
 
@@ -327,7 +331,7 @@ module Portage
       end
 
       def no_backends_message
-        "No search backend available — set BRAVE_SEARCH_API_KEY, GOOGLE_CSE_KEY/GOOGLE_CSE_CX, " \
+        "No search backend available — set BRAVE_SEARCH_API_KEY or EXA_API_KEY, " \
           "or list stores in ~/.portage/stores.yml."
       end
 
@@ -339,14 +343,14 @@ module Portage
       # `no_candidates_message`) don't say *why* nothing came back, so this
       # spells out the fix rather than leaving the caller to guess whether
       # it's a network problem or a backend limitation. Only fires when no
-      # keyed backend (Brave/Google CSE) ran alongside it — one of those
+      # keyed web search ran alongside it — that
       # already covered the query with real web search, so there's nothing
       # to suggest.
       def keyed_backend_hint
         return "" unless SearchBackends.only_duckduckgo?(@backends)
 
         " DuckDuckGo's free API only resolves specific brand/product names, not open-ended search — " \
-          "set BRAVE_SEARCH_API_KEY or GOOGLE_CSE_KEY/GOOGLE_CSE_CX for real web search " \
+          "set BRAVE_SEARCH_API_KEY or EXA_API_KEY for real web search " \
           "(see `portage doctor`)."
       end
 

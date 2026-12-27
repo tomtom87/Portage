@@ -78,7 +78,7 @@ module Portage
           dot_env_finding,
           *seller_findings,
           decision_backend_finding, checks_finding,
-          search_backend_finding, store_checks_finding,
+          search_backend_finding, google_search_finding, store_checks_finding,
           agent_profile_finding,
           index_finding,
           handoff_finding, retailer_offer_sources_finding,
@@ -180,9 +180,14 @@ module Portage
         Finding.new(check: "search_backend", level: "info",
                     message: "Only DuckDuckGo's free Instant Answer API is active for `portage find`/" \
                              "`portage buy` without a URL — it resolves specific brand/product names, not " \
-                             "open-ended search terms. Set BRAVE_SEARCH_API_KEY or GOOGLE_CSE_KEY+" \
-                             "GOOGLE_CSE_CX for real web search, or list known stores in " \
+                             "open-ended search terms. Set BRAVE_SEARCH_API_KEY or EXA_API_KEY for " \
+                             "real web search, or list known stores in " \
                              "~/.portage/stores.yml.")
+      end
+
+      def google_search_finding
+        notice = SearchBackends::GoogleCse.new.ending_notice
+        notice && Finding.new(check: "google_search", level: "info", message: notice)
       end
 
       # Post-quantum key exchange stops recorded traffic being read by a

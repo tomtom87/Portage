@@ -21,7 +21,7 @@ module Portage
 
       # @return [String, nil] an http(s) URL with a host and no credentials.
       def link(value)
-        return unless value.is_a?(String)
+        return unless value.is_a?(String) && value.valid_encoding?
 
         uri = URI.parse(value.strip)
         value.strip if uri.is_a?(URI::HTTP) && !uri.host.to_s.empty? && uri.userinfo.nil?

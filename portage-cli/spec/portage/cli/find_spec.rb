@@ -60,7 +60,27 @@ RSpec.describe Portage::Cli::Find do
   it "nudges toward a real search backend when duckduckgo is the only one running" do
     report = find(backends: [backend("duckduckgo", [])]).call
 
-    expect(report[:message]).to include("BRAVE_SEARCH_API_KEY", "GOOGLE_CSE_KEY", "portage doctor")
+    expect(report[:message]).to include("BRAVE_SEARCH_API_KEY", "EXA_API_KEY", "portage doctor")
+  end
+
+  it "treats a price that isn't a number as no price, and still ranks the rest" do
+    odd = [["1800"], "1800", { "a" => 1 }, 18.5].map do |amount|
+      product.merge("price_range" => { "min" => { "amount" => amount, "currency" => ["USD"] } })
+    end
+    allow(Portage::Ucp::Client).to receive(:discover).and_return(session(products: [*odd, product]))
+
+    offers = find(backends: [backend("duckduckgo", ["https://shop.example"])], max_price: 100).call[:offers]
+    expect(offers.map { |o| o[:amount] }).to eq([2400, nil, nil, nil, nil])
+  end
+
+  it "asks the next web search only when the one before found nothing" do
+    brave = backend("brave", ["https://shop.example"])
+    google = backend("google_cse", ["https://other.example"])
+    stub_request(:get, %r{/\.well-known/ucp}).to_return(status: 404)
+    stub_request(:get, %r{\Ahttps://(ddg|shop)\.example/?\z}).to_return(status: 404)
+    report = find(backends: [backend("duckduckgo", ["https://ddg.example"]), backend("exa", []), brave, google]).call
+
+    expect(report[:candidates].map { |c| c[:origin] }).to eq(%w[https://ddg.example https://shop.example])
   end
 
   it "skips the nudge once a keyed backend is also running, empty or not" do

@@ -16,20 +16,20 @@ RSpec.describe Portage::Cli::SetupWizard::Steps::SearchKeys do
   end
 
   it "leaves the file untouched when every field is left blank" do
-    run("\n\n\n\n")
+    run("\n\n")
 
     expect(File.exist?(@env_path)).to be(false)
   end
 
   it "saves whichever keys were typed" do
-    run("brave-key\n\n\n\n")
+    run("brave-key\n\n")
 
     expect(Portage::Cli::DotEnv.parse(File.read(@env_path))).to eq("BRAVE_SEARCH_API_KEY" => "brave-key")
   end
 
   it "never prints a secret key's own value" do
-    output = run("brave-key\ngoogle-key\nmy-cx-id\nexa-key\n")
+    output = run("brave-key\nexa-key\n")
 
-    expect(output).not_to include("brave-key", "google-key", "exa-key")
+    expect(output).not_to include("brave-key", "exa-key")
   end
 end

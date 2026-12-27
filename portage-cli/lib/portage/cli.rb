@@ -14,6 +14,8 @@ require_relative "cli/browser_import"
 require_relative "cli/browser_profile"
 require_relative "cli/buy"
 require_relative "cli/find"
+require_relative "cli/watches"
+require_relative "cli/price_watch"
 require_relative "cli/ask"
 require_relative "cli/compare"
 require_relative "cli/check"
@@ -61,6 +63,11 @@ module Portage
              portage buy --query "..." [--store URL] [--max-price N] [--limit N] ...
              portage find --query "..." [--secondhand] [--max-price N] [--limit N] [--json]
              portage find --store URL --query "..." [--max-price N] [--json]  (one store, live, read-only)
+             portage watch add --offer REF --target N [--json]  (tell me when it costs N or less; never buys)
+             portage watch add --query "..." --target N --currency CUR [--store URL [--product-id ID]] [--json]
+             portage watch check [WATCH_ID] [--json]  (look now; run it from cron or your agent's scheduler)
+             portage watch list [--json]
+             portage watch remove WATCH_ID [--json]
              portage ask <url> "question" [--product-id ID ...] [--conversation ID] [--json]
                                           (ask a store a question, read-only; only where it offers ask)
              portage compare <url> --product-id ID [--id VALUE ...] [--results N]
@@ -108,13 +115,14 @@ module Portage
              portage mcp  (MCP server on stdio for the shopper's agent; read-only and quotes only)
              portage --version
 
-           proxy flags (buy/find/ask/compare/check/doctor/payment enroll):
+           proxy flags (buy/find/watch check/ask/compare/check/doctor/payment enroll):
              [--proxy URL] [--proxy-mode forward|gateway] [--proxy-header "Name: value"]
              [--no-proxy HOSTS] [--proxy-route ROUTE=URL|direct] [--proxy-chain URL,URL,...]
              [--proxy-passthrough HEADER] [--proxy-ca FILE] [--no-env-proxy]
     USAGE
 
-    COMMANDS = { "buy" => :run_buy, "find" => :run_find, "ask" => :run_ask, "compare" => :run_compare,
+    COMMANDS = { "buy" => :run_buy, "find" => :run_find, "watch" => :run_watch, "ask" => :run_ask,
+                 "compare" => :run_compare,
                  "check" => :run_check, "pick" => :run_pick, "approve" => :run_approve,
                  "history" => :run_history, "payment" => :run_payment, "policy" => :run_policy,
                  "orders" => :run_orders, "index" => :run_index, "browser" => :run_browser,
@@ -189,7 +197,17 @@ module Portage
       report = search_stores(options)
       report = with_search_id(report, record_find(report))
       puts json ? JSON.pretty_generate(report) : format_find(report)
+      warn_google_search_ending unless json
       report[:offers].any? ? 0 : 1
+    end
+
+    # For someone whose only web search is Google's. `doctor` tells everyone
+    # else with a Google key, and agents, which read --json.
+    def self.warn_google_search_ending
+      return if SearchBackends.web.any? { |search| search.name != "google_cse" }
+
+      notice = SearchBackends::GoogleCse.new.ending_notice
+      warn "portage: #{notice}" if notice
     end
 
     # `--secondhand` adds one more offer source, which `--store` ignores like
@@ -246,7 +264,7 @@ module Portage
         parser.on("--store URL", "Search only this store's catalogue, live and read-only (http/https)") do |v|
           opts[:store] = v
         end
-        parser.on("--secondhand", "Also search resale marketplaces (needs a Brave, Google or Exa key)") do
+        parser.on("--secondhand", "Also search resale marketplaces (needs a Brave or Exa key)") do
           opts[:secondhand] = true
         end
         parser.on("--limit N", Integer) { |v| opts[:limit] = v }
@@ -254,6 +272,124 @@ module Portage
         parser.on("--json") { opts[:json] = true }
         ProxySettings.add_options(parser, opts[:proxy])
       end
+    end
+
+    # --- watch ---
+
+    # `portage watch`: price watches (see Watches and PriceWatch). Exit 1 only
+    # when it couldn't do what was asked; a price still too high is a 0.
+    def self.run_watch(argv)
+      sub = argv.shift
+      opts = parse_watch_options(sub, argv)
+      report = opts && watch_report(sub, opts)
+      return 1 unless report
+
+      puts opts[:json] ? JSON.pretty_generate(report) : format_watch(sub, report)
+      0
+    rescue Watches::Error => e
+      warn "portage: #{e.message}"
+      1
+    end
+
+    # How many WATCH_IDs each subcommand takes.
+    WATCH_SUBCOMMANDS = { "add" => 0..0, "list" => 0..0, "check" => 0..1, "remove" => 1..1 }.freeze
+
+    def self.parse_watch_options(sub, argv)
+      opts = { proxy: {} }
+      ids = WATCH_SUBCOMMANDS[sub] or raise OptionParser::ParseError, "watch needs add, check, list or remove"
+      OptionParser.new do |parser|
+        add_watch_options(parser, opts) if sub == "add"
+        ProxySettings.add_options(parser, opts[:proxy]) if sub == "check"
+        parser.on("--json") { opts[:json] = true }
+      end.parse!(argv.map!(&:scrub))
+      raise OptionParser::ParseError, "unexpected arguments for watch #{sub}" unless ids.cover?(argv.length)
+
+      opts.merge(id: argv.first)
+    rescue OptionParser::ParseError => e
+      warn "#{e.message}\n#{USAGE}"
+      nil
+    end
+
+    def self.add_watch_options(parser, opts)
+      parser.on("--offer REF", "Watch this offer from `portage find`") { |v| opts[:offer] = v }
+      parser.on("--query QUERY", "What to look for, without --offer") { |v| opts[:query] = v }
+      parser.on("--store URL", "Only at this store") { |v| opts[:store] = v }
+      parser.on("--product-id ID", "Only this product, or this size of it") { |v| opts[:product_id] = v }
+      parser.on("--target N", "The most you'd pay, such as 45 or 45.50") { |v| opts[:target] = v }
+      parser.on("--currency CUR", "The currency of --target, such as USD") { |v| opts[:currency] = v }
+    end
+
+    def self.watch_report(sub, opts)
+      case sub
+      when "add" then Watches.new.add(**watch_fields(opts))
+      when "list" then { watches: Watches.new.all }
+      when "remove" then Watches.new.remove(opts[:id]) || no_such_watch(opts[:id])
+      else check_watches(opts)
+      end
+    end
+
+    def self.check_watches(opts)
+      return unless apply_proxy_settings(opts[:proxy])
+
+      results = PriceWatch.new.call(opts[:id]) || no_such_watch(opts[:id])
+      { hits: results.count { |result| result[:outcome] == "hit" }, watches: results }
+    end
+
+    def self.no_such_watch(id) = raise(Watches::Error, "No watch #{id.inspect}. See `portage watch list`.")
+
+    # `--offer REF` fills in what the saved offer knows, so only the target
+    # price is left to give.
+    def self.watch_fields(opts)
+      fields = { query: nil, target: nil, currency: nil }.merge(opts.slice(:query, :store, :product_id, :target,
+                                                                           :currency))
+      return fields unless opts[:offer]
+
+      offer = History.new.offer(opts[:offer])
+      raise Watches::Error, "No saved offer #{opts[:offer].inspect}. Run `portage find` again." unless offer
+      raise Watches::Error, "--offer already names the item; give only --target with it." if
+        opts.slice(:query, :store, :product_id).any?
+
+      { query: offer["title"] || offer["query"], store: offer["store"], product_id: offer["product_id"],
+        target: opts[:target], currency: opts[:currency] || offer["currency"] }
+    end
+
+    def self.format_watch(sub, report)
+      case sub
+      when "add"
+        "Watching #{watch_line(report)}\nNothing checks it yet: schedule `portage watch check` once a day, " \
+        "and choose how to be told (https://portage.readthedocs.io/en/latest/price-watch/)."
+      when "remove" then "Removed #{watch_line(report)}"
+      when "list" then list_lines(report[:watches].map { |watch| "#{watch_line(watch)} #{watch_state(watch)}" })
+      else list_lines(report[:watches].map { |result| watch_result_line(result) })
+      end
+    end
+
+    def self.list_lines(lines) = lines.empty? ? "(no watches)" : lines.join("\n")
+
+    def self.watch_line(watch)
+      "#{watch['id']}: #{watch['query']} at #{watch['store'] || 'any store'} " \
+        "for #{Money.format_amount(watch['target'], watch['currency'])} or less"
+    end
+
+    def self.watch_state(watch)
+      last = Money.format_amount(watch["last_amount"], watch["currency"]) if watch["last_amount"]
+      "[#{[watch['status'], last && "last seen #{last}", watch['last_outcome']].compact.join(', ')}]"
+    end
+
+    def self.watch_result_line(result)
+      head = "#{result[:id]}: [#{result[:outcome]}]"
+      return "#{head} #{watch_hit_lines(result)}" if result[:outcome] == "hit"
+
+      price = Money.format_amount(result[:amount], result[:currency]) if result[:amount]
+      target = "target #{Money.format_amount(result[:target], result[:currency])}"
+      missed = "missed #{result[:misses]} times in a row" if result[:misses].to_i > 1
+      [head, [result[:title] || result[:query], price, target, result[:message], missed].compact.join(" — ")].join(" ")
+    end
+
+    def self.watch_hit_lines(result)
+      failed = "Couldn't notify you, so the next run tries again: #{result[:notify_error]}" if result[:notify_error]
+      ["#{PriceWatch.hit_line(result)}, before shipping and tax", result[:url],
+       "price it: portage buy --offer #{result[:offer_ref]} --dry-run", failed].compact.join("\n  ")
     end
 
     # --- ask ---
@@ -468,6 +604,7 @@ module Portage
     def self.buy_from_search(parsed)
       report = Find.new(**parsed[:find]).call
       report = with_search_id(report, record_find(report))
+      warn_google_search_ending unless parsed[:json]
       offer = pick_offer(report, parsed[:json])
       return report[:offers].any? ? 0 : 1 unless offer
 
@@ -2082,10 +2219,13 @@ module Portage
 
     def self.format_find(report)
       lines = [report[:message].to_s]
-      report[:offers].each_with_index { |offer, index| lines << "  #{index + 1}. #{offer_line(offer)}" }
+      report[:offers].each_with_index { |offer, index| lines << "  #{index + 1}. #{one_line(offer_line(offer))}" }
       lines << "  search: #{report[:search_id]} (portage pick --search #{report[:search_id]})" if report[:search_id]
       lines.join("\n")
     end
+
+    # A store's title can't move the cursor or fake another line.
+    def self.one_line(text) = text.scrub.gsub(/[[:cntrl:]]+/, " ")
 
     def self.offer_line(offer)
       parts = ["#{offer[:store]} — #{offer[:title]} (#{offer[:product_id] || offer[:url]})", format_price(offer)]
@@ -2097,7 +2237,9 @@ module Portage
 
     def self.format_compare(report)
       lines = [report[:message].to_s]
-      report[:offers].each_with_index { |offer, index| lines << "  #{index + 1}. #{compare_offer_line(offer)}" }
+      report[:offers].each_with_index do |offer, index|
+        lines << "  #{index + 1}. #{one_line(compare_offer_line(offer))}"
+      end
       lines << "  search: #{report[:search_id]} (portage pick --search #{report[:search_id]})" if report[:search_id]
       lines.join("\n")
     end

@@ -199,7 +199,8 @@ RSpec.describe Portage::Cli::Doctor do
 
   describe "the search backend used by find/buy without a url" do
     def no_key_env
-      { "BRAVE_SEARCH_API_KEY" => nil, "GOOGLE_CSE_KEY" => nil, "GOOGLE_CSE_CX" => nil, "PORTAGE_STORES" => nil }
+      { "EXA_API_KEY" => nil, "BRAVE_SEARCH_API_KEY" => nil, "GOOGLE_CSE_KEY" => nil, "GOOGLE_CSE_CX" => nil,
+        "PORTAGE_STORES" => nil }
     end
 
     it "tells the agent about the store checks, and which optional keys are missing" do
@@ -228,8 +229,17 @@ RSpec.describe Portage::Cli::Doctor do
       finding = search_backend_finding
 
       expect(finding.level).to eq("info")
-      expect(finding.message).to include("BRAVE_SEARCH_API_KEY", "GOOGLE_CSE_KEY", "GOOGLE_CSE_CX",
-                                         "stores.yml")
+      expect(finding.message).to include("BRAVE_SEARCH_API_KEY", "EXA_API_KEY", "stores.yml")
+    end
+
+    it "tells anyone with Google search keys that the API is ending" do
+      google = { "GOOGLE_CSE_KEY" => "k", "GOOGLE_CSE_CX" => "cx", "BRAVE_SEARCH_API_KEY" => "k" }
+      finding = lambda do |env|
+        with_env(no_key_env.merge(env)) { described_class.new.call.find { |f| f.check == "google_search" } }
+      end
+
+      expect(finding.call(google)).to have_attributes(level: "info", message: /2027-01-01.*EXA_API_KEY/)
+      expect(finding.call({})).to be_nil
     end
 
     it "says nothing once a keyed backend is configured" do

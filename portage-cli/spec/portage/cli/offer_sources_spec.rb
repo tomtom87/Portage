@@ -372,6 +372,7 @@ RSpec.describe Portage::Cli::OfferSources::Secondhand do
   end
 
   before do
+    allow(Date).to receive(:today).and_return(Date.new(2026, 12, 31))
     allow(Portage::Cli::SearchBackends).to receive(:default).and_return([])
     allow(Portage::Cli::OfferSources).to receive(:default).and_return([])
   end
@@ -438,7 +439,17 @@ RSpec.describe Portage::Cli::OfferSources::Secondhand do
     expect(Portage::Cli::OfferChoice.for(offer)[:label]).to include("price n/a", "may be sold")
   end
 
+  it "tells someone whose only web search is Google's that it is ending" do
+    stub_google
+    google = { "GOOGLE_CSE_KEY" => "k", "GOOGLE_CSE_CX" => "cx" }
+
+    expect { find([], google) }.to output(/Google ends its search API on 2027-01-01/).to_stderr
+    expect { find(["--json"], google) }.not_to output.to_stderr
+    expect { find([], google.merge("BRAVE_SEARCH_API_KEY" => "k")) }.not_to output.to_stderr
+    expect { find([], {}) }.not_to output.to_stderr
+  end
+
   it "says which keys would do when there are none" do
-    expect(find(["--secondhand"], {})).to include("Set BRAVE_SEARCH_API_KEY, EXA_API_KEY, or GOOGLE_CSE_KEY")
+    expect(find(["--secondhand"], {})).to include("Set BRAVE_SEARCH_API_KEY or EXA_API_KEY")
   end
 end
