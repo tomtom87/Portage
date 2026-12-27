@@ -1,6 +1,10 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
+# Portage's files are UTF-8 whatever the shell's locale. Without this a shell
+# with none reads them as ASCII, and an accent makes a saved record unreadable.
+Encoding.default_external = Encoding::UTF_8
+
 # Before anything reads ENV: ~/.portage/.env (or PORTAGE_ENV_FILE), never
 # overriding the real environment. See Portage::Cli::DotEnv.
 require "portage/cli/dot_env"
@@ -8,4 +12,4 @@ Portage::Cli::DotEnv.load
 
 require "portage/cli"
 
-exit(Portage::Cli.run(ARGV))
+exit(Portage::Cli.run(ARGV.map { |arg| arg.dup.force_encoding(Encoding::UTF_8) }))

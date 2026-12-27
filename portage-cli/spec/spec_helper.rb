@@ -1,3 +1,6 @@
+# As exe/portage does, so the specs pass in a shell with no UTF-8 locale.
+Encoding.default_external = Encoding::UTF_8
+
 require "tmpdir"
 require "fileutils"
 
