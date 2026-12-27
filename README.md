@@ -121,7 +121,7 @@ The `buy` skill is a plain [`SKILL.md`](https://github.com/tomtom87/Portage/blob
 
 ### Use Portage from any MCP client
 
-`portage mcp` serves the same search, quote, approve and buy tools over MCP on stdio, for any client that runs local servers. Install the CLI (`brew install tomtom87/portage/portage` or `gem install portage-cli`, 0.14.0 or newer) and run `portage setup` in a terminal first. Spending policy and approval stay in Portage: the agent can search and price, but a purchase waits for your approval.
+`portage mcp` serves the same search, price watch, quote, approve and buy tools over MCP on stdio, for any client that runs local servers. Install the CLI (`brew install tomtom87/portage/portage` or `gem install portage-cli`, 0.14.0 or newer) and run `portage setup` in a terminal first. Spending policy and approval stay in Portage: the agent can search and price, but a purchase waits for your approval.
 
 - **Claude Desktop.** Add this to `claude_desktop_config.json` (Settings, Developer, Edit Config) and restart. Claude Desktop doesn't inherit your shell `PATH`, so give the absolute path from `which portage` (typically `/opt/homebrew/bin/portage` or `/usr/local/bin/portage`):
 
