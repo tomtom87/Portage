@@ -9,6 +9,7 @@ this project is pre-1.0, so APIs may still shift between minor versions.
 
 ## [Unreleased]
 
+- **Docs: a community checks list.** `docs/api/cli-json.md` now lists third-party `checks` that others have written, each linked to the commit we tested, with what it sends and to whom. The first is AIddit's store address check (issue #198). Listed isn't endorsed, and Portage still ships none.
 ## [0.27.0] - 2026-12-24
 
 - **Release set:** `portage-cli` 0.19.0. A third-party check now gets a top-level `quote_id` on `buy --quote` runs, so it can tie its own confirmation to one single-use quote; ProveCart asked for a way to do that in issue #196. The ID goes only to the shopper's own approved checks, never to the confidence check's backend, and existing checks keep working. The root `Dockerfile` points at `portage-cli` 0.19.0 and `server.json` (0.22.0) at `portage-mcp:0.19.0`; the store image and `server.store.json` stay put. Every other gem, the `buy` plugin (0.12.0) and the OpenClaw plugin (0.11.0) are unchanged and not released.
