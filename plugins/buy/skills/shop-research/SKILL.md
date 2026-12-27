@@ -88,7 +88,7 @@ Only these. Each one reads, or saves only Portage's own local search history:
 | Where is my order? | `portage orders status ORDER_ID --json` (needs `portage-cli` `0.21.0`) |
 | Is Portage set up? | `portage doctor --json` |
 
-**Never run** `portage buy` (with or without `--dry-run`, which creates a real checkout at the store), `approve`, `pick --choose`, `pick --compare`, `payment`, `policy set`, `setup`, `browser import`, `index build`, `index refresh`, `index add`, `index remove`, `history clear` `orders reconcile` (it settles order records and can send notifications) or `orders status --checkout` (it can change what counts against the spending caps). If the user asks for one of those, it belongs to the `buy` skill or to the user: say so.
+**Never run** `portage buy` (with or without `--dry-run`, which creates a real checkout at the store), `approve`, `pick --choose`, `pick --compare`, `payment`, `policy set`, `setup`, `browser import`, `index build`, `index refresh`, `index add`, `index remove`, `history clear`, `orders reconcile` (it settles order records and can send notifications) or `orders status --checkout` (it can change what counts against the spending caps). If the user asks for one of those, it belongs to the `buy` skill or to the user: say so.
 
 ## 2. Answering
 

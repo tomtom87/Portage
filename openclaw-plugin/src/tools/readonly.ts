@@ -1,5 +1,5 @@
 import { Type } from "typebox";
-import { httpUrl, list, opt, optStr, oneOf, posInt, posNum, str, token } from "../validate.js";
+import { flag, httpUrl, list, opt, optStr, oneOf, posInt, posNum, str, token, InputError } from "../validate.js";
 import { askOutput, checkOutput, compareOutput, doctorOutput, findOutput, historyOutput } from "./outputs.js";
 import { UNTRUSTED, type ToolSpec } from "./types.js";
 
@@ -17,15 +17,17 @@ export const readonlyTools: ToolSpec[] = [
   },
   {
     name: "portage_find",
-    description: `Search for products across stores when the user has not named one. Params: query, optional max_price and limit. Returns offers[] (offer_ref like of_1a2b3c, store, product_id, title, amount in minor units, currency, url) and a search_id for portage_pick. Show offers with their urls; do not pick a store for the user. Read-only, buys nothing. ${UNTRUSTED}`,
+    description: `Search for products across stores when the user has not named one. Params: query, optional max_price, limit and secondhand. secondhand also searches resale marketplaces (eBay, Craigslist, Depop, Vinted, Discogs and others) for used or collectable items, with the user's own Brave, Google or Exa key; those offers are links only, with unverified: true and no price, and may already be sold. Returns offers[] (offer_ref like of_1a2b3c, store, product_id, title, amount in minor units, currency, url) and a search_id for portage_pick. Show offers with their urls; do not pick a store for the user. Read-only, buys nothing. ${UNTRUSTED}`,
     parameters: Type.Object({
       query: Type.String({ description: "What to search for." }),
       max_price: Type.Optional(Type.Number({ exclusiveMinimum: 0, description: "Maximum price." })),
       limit: Type.Optional(Type.Integer({ minimum: 1, description: "Maximum results." })),
+      secondhand: Type.Optional(Type.Boolean({ description: "Also search resale marketplaces (portage-cli 0.21.0 or newer)." })),
     }),
     outputSchema: findOutput,
     buildArgs(p) {
       const a = ["find", "--query", str("query", p.query)];
+      if (flag("secondhand", p.secondhand)) a.push("--secondhand");
       opt(a, "--max-price", posNum("max_price", p.max_price));
       opt(a, "--limit", posInt("limit", p.limit));
       return [...a, "--json"];
@@ -159,14 +161,18 @@ export const readonlyTools: ToolSpec[] = [
   },
   {
     name: "portage_orders_reconcile",
-    description:
-      "Check hand-offs the user finished in their browser and report their order status (optional param: checkout id). Use it to track an order after a hand-off. Reads order state; does not buy anything.",
+    description: `Ask stores what happened to something already bought or handed off. Give at most one param. order_id (from a purchased result or portage_history) asks where that order is: outcome order_status has line_items[], shipments[] (carrier, tracking_number, tracking_url) and adjustments[] (refunds, returns); store_refused is common, so give the user permalink_url instead. pending_payment takes the checkout_id of a purchase that ended payment_pending and returns purchased, payment_failed (it then stops counting against the spending caps) or payment_pending (never pay again). checkout, or no param for all, settles hand-offs the user finished in their browser into the local order records. order_id and pending_payment need portage-cli 0.21.0. It never buys or pays. ${UNTRUSTED}`,
     parameters: Type.Object({
-      checkout: Type.Optional(Type.String({ description: "Reconcile only this checkout id." })),
+      order_id: Type.Optional(Type.String({ description: "Report this order's shipping status." })),
+      pending_payment: Type.Optional(Type.String({ description: "The checkout_id of a payment_pending purchase." })),
+      checkout: Type.Optional(Type.String({ description: "Reconcile only this hand-off's checkout id." })),
     }),
     buildArgs(p) {
-      const a = ["orders", "reconcile"];
-      opt(a, "--checkout", optStr("checkout", p.checkout));
+      const given = (["order_id", "pending_payment", "checkout"] as const).filter((k) => p[k] !== undefined);
+      if (given.length > 1) throw new InputError("give at most one of order_id, pending_payment, checkout");
+      if (p.order_id !== undefined) return ["orders", "status", token("order_id", p.order_id), "--json"];
+      const a = ["orders", p.pending_payment !== undefined ? "status" : "reconcile"];
+      opt(a, "--checkout", given[0] && token(given[0], p[given[0]]));
       return [...a, "--json"];
     },
   },

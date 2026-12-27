@@ -52,7 +52,13 @@ describe("argument building", () => {
     expect(args("portage_index_sources")).toEqual(["index", "sources", "--json"]);
     expect(args("portage_history")).toEqual(["history", "list", "--json"]);
     expect(args("portage_history", { kind: "purchases", limit: 3 })).toEqual(["history", "list", "--purchases", "--limit", "3", "--json"]);
+    expect(args("portage_orders_reconcile")).toEqual(["orders", "reconcile", "--json"]);
     expect(args("portage_orders_reconcile", { checkout: "c_1" })).toEqual(["orders", "reconcile", "--checkout", "c_1", "--json"]);
+    expect(args("portage_orders_reconcile", { order_id: "o_1" })).toEqual(["orders", "status", "o_1", "--json"]);
+    expect(args("portage_orders_reconcile", { pending_payment: "c_1" })).toEqual(["orders", "status", "--checkout", "c_1", "--json"]);
+    expect(() => args("portage_orders_reconcile", { order_id: "o_1", checkout: "c_1" })).toThrow(/at most one/);
+    expect(args("portage_find", { query: "lp", secondhand: true })).toEqual(["find", "--query", "lp", "--secondhand", "--json"]);
+    expect(args("portage_find", { query: "lp", secondhand: false })).toEqual(["find", "--query", "lp", "--json"]);
     expect(args("portage_policy_show")).toEqual(["policy", "show", "--json"]);
     expect(args("portage_payment_list")).toEqual(["payment", "list", "--json"]);
     expect(args("portage_browser_profile_status")).toEqual(["browser", "profile", "status", "--json"]);
@@ -91,6 +97,8 @@ describe("flag injection", () => {
     ["portage_index_search", "category"],
     ["portage_index_search", "store"],
     ["portage_orders_reconcile", "checkout"],
+    ["portage_orders_reconcile", "order_id"],
+    ["portage_orders_reconcile", "pending_payment"],
     ["portage_ask", "question"],
     ["portage_ask", "conversation_id"],
   ];
