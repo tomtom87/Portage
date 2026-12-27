@@ -106,6 +106,10 @@ module Portage
           result = context.dispatcher.call(capability: capability.name, action: action_name, arguments: kwargs,
                                            correlation_id: correlation_id)
           ::MCP::Tool::Response.new(result[:content], structured_content: result[:structuredContent])
+        rescue Portage::Ucp::RequestTooLargeError => e
+          # Any other error reaches the caller as a bare "Internal error"; this
+          # one has to name the limit.
+          raise ::MCP::Server::RequestHandlerError.new(e.message, nil, error_type: :invalid_params, error_code: -32_602)
         end
 
         def self.log_tool_event(logger, event, correlation_id, agent_profile, **fields)

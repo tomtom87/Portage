@@ -73,6 +73,22 @@ RSpec.describe Portage::Ucp::WooCommerce::Adapter do
     end
   end
 
+  describe "#lookup_catalog" do
+    it "fetches each id and omits the one the API doesn't find" do
+      { 1 => "Cold Brew", 2 => "Drip" }.each do |id, name|
+        stub_request(:get, "https://shop.example.com/wp-json/wc/v3/products/#{id}")
+          .to_return(status: 200, body: { id: id, name: name, price: "5.00", stock_status: "instock",
+                                          type: "simple" }.to_json)
+      end
+      stub_request(:get, "https://shop.example.com/wp-json/wc/v3/products/999")
+        .to_return(status: 404, body: { code: "woocommerce_rest_product_invalid_id", message: "Invalid ID" }.to_json)
+
+      result = adapter.lookup_catalog(product_ids: %w[1 999 2])
+
+      expect(result.products.map(&:title)).to eq(["Cold Brew", "Drip"])
+    end
+  end
+
   describe "#get_cart" do
     it "queries the Store API cart and maps the result to a Portage::Ucp::Cart" do
       stub_cart_get

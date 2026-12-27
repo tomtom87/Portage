@@ -3,6 +3,10 @@ module Portage
     # @abstract Subclass and override the methods for the capabilities you support.
     #   Unoverridden methods leave that capability out of the manifest.
     class Adapter
+      # The most ids the default #lookup_catalog accepts, since it spends one
+      # upstream request on each. UCP asks for at least 10.
+      LOOKUP_BATCH_LIMIT = 20
+
       # --- Catalog (dev.ucp.shopping.catalog) ---
       # @return [Portage::Ucp::CatalogSearchResult]
       def search_catalog(query:, limit:) = not_implemented
@@ -10,11 +14,26 @@ module Portage
       # get_cart/get_checkout/get_order.
       # @return [Portage::Ucp::ProductDetail, nil]
       def get_product(product_id:) = not_implemented
+
       # Batch fetch — same result shape as search_catalog, for a caller that
       # already has a set of product ids (e.g. hydrating a cart/order) and
-      # wants one round trip instead of N #get_product calls.
+      # wants one call instead of N #get_product calls. This default still
+      # makes one upstream request per id, via #get_product; override it where
+      # the platform has a real batch read. Ids are deduplicated, unknown ones
+      # are omitted, and an error from #get_product fails the whole call.
+      # @raise [Portage::Ucp::RequestTooLargeError] over LOOKUP_BATCH_LIMIT
+      #   distinct ids
       # @return [Portage::Ucp::CatalogSearchResult]
-      def lookup_catalog(product_ids:) = not_implemented
+      def lookup_catalog(product_ids:)
+        ids = product_ids.uniq
+        if ids.size > LOOKUP_BATCH_LIMIT
+          raise Portage::Ucp::RequestTooLargeError,
+                "lookup_catalog accepts at most #{LOOKUP_BATCH_LIMIT} product ids per call, got #{ids.size}"
+        end
+
+        details = ids.filter_map { |id| get_product(product_id: id) }.uniq { |detail| detail.product.id }
+        Portage::Ucp::CatalogSearchResult.new(products: details.map(&:product), policies: batch_policies(details))
+      end
 
       # --- Cart (dev.ucp.shopping.cart) ---
       # Full-replacement semantics, matching UCP's real cart methods: create/
@@ -215,6 +234,18 @@ module Portage
       def delete_shopper_data(oauth_token:, idempotency_key:) = not_implemented
 
       private
+
+      # A ProductDetail's policy `applies_to` paths are relative to a
+      # get_product response (absent means all of it), so each is re-rooted at
+      # its own product — otherwise one product's terms would claim the batch.
+      def batch_policies(details)
+        details.each_with_index.flat_map do |detail, index|
+          detail.policies.map do |policy|
+            paths = policy["applies_to"] || ["$"]
+            policy.merge("applies_to" => paths.map { |path| path.sub(/\A\$(\.product\b)?/) { "$.products[#{index}]" } })
+          end
+        end
+      end
 
       def not_implemented
         raise Portage::Ucp::NotImplementedError, "#{self.class} does not implement this capability"

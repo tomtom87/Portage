@@ -52,6 +52,7 @@ module Portage
         # value (§21). Support::SessionLock serializes by id so the second
         # call waits instead of interleaving.
         include Portage::Ucp::Support::SessionLock
+        include Portage::Ucp::Support::NotFound
 
         def initialize(client:)
           super()
@@ -66,8 +67,10 @@ module Portage
         end
 
         def get_product(product_id:)
-          node = @client.get("/stores/v1/products/#{product_id}")["product"]
-          node && Portage::Ucp::ProductDetail.new(product: Mapper.product(node))
+          nil_on_not_found do
+            node = @client.get("/stores/v1/products/#{product_id}")["product"]
+            node && Portage::Ucp::ProductDetail.new(product: Mapper.product(node))
+          end
         end
 
         def get_cart(cart_id:)
