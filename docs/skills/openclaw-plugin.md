@@ -21,6 +21,7 @@ Some features need a newer `portage-cli` than 0.12.0:
 | `portage_ask` | 0.17.0 |
 | Your own `checks` in `~/.portage/config.json` (`check_held`) | 0.18.0 |
 | Reports on the store (`store_signals`), the final total warning on a purchase, `total_unknown` and `untrusted_connection` | 0.20.0 |
+| Quotes that can only buy the exact item they priced (its size or colour too) | 0.20.1 |
 
 With an older CLI the other tools work as before; those reports are just missing. Two optional keys add to the store report: `TRUSTPILOT_API_KEY` (ratings) and `GOOGLE_SAFE_BROWSING_API_KEY` (Google's list of dangerous sites, non-commercial use only). Set them yourself with `portage setup` or in `~/.portage/.env`. See [store signals](../api/cli-json.md#store-signals) and [checks](../api/cli-json.md#checks) for what each one sends.
 

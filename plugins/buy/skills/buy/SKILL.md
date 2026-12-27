@@ -1,7 +1,7 @@
 ---
 name: buy
 description: Shop for the user through the `portage` CLI. Finds and compares products across online stores, prices a checkout with a dry run, and buys only after the user approves the exact total, or hands the checkout to the user's browser to pay. Also sets Portage up (shipping, search keys, payment method, spending limits), tracks orders Portage placed, buys something again from a past order, and restocks from a shopping list or a stock CSV. Use only when the user explicitly asks you to buy, order, reorder or restock something for them ("buy me...", "order...", "reorder...", "restock from this list", "check this out for me"), to set Portage up for buying, or to track an order Portage placed. Not for a price, stock, store or order-history question with no purchase in mind (use the `shop-research` skill), general product advice or comparisons, or a purchase the user makes themselves outside Portage.
-version: 0.14.0
+version: 0.14.1
 metadata:
   openclaw:
     homepage: https://portage.readthedocs.io/en/latest/
@@ -177,7 +177,7 @@ If the user only wants to know a price, where to get something, whether it's in 
 - Show the user the real total, shipping and taxes from the report, and every `store_signals.notes` line ("About the store itself" above).
 - If the report has `checkout_mismatch: true`, the store's checkout doesn't match what was asked for (see `warnings`). Tell the user: a real buy of that checkout will stop with `checkout_mismatch`.
 - If the report has `check_held: true`, one of the user's own checks objected (`decisions.checks`: `check` and `error`). Show them what it said, as that check's statement, before asking for approval. A real buy may stop with `check_held`, or hand the checkout to the user to review and pay themselves, in which case the check isn't run a second time.
-- The report carries `quote_id`. A quote pins the store, product, quantity and total you showed. Keep it for step 5. Quotes don't expire, and each is used once. If the report has no `quote_id`, there's nothing to approve: say so.
+- The report carries `quote_id`. A quote pins the store, the exact item (its size or colour too, from `portage-cli` `0.20.1`), quantity and total you showed. Keep it for step 5. Quotes don't expire, and each is used once. If the report has no `quote_id`, there's nothing to approve: say so.
 
 **Step 5: approve, then buy.**
 - Run `portage approve QUOTE_ID --json`. Never pass `--relayed-yes` before the user has said yes to this total.
@@ -188,7 +188,7 @@ If the user only wants to know a price, where to get something, whether it's in 
 - **The approved total is the limit.** Right before paying, Portage reads the store's live checkout again. If its total is above the approved one, missing or in another currency, it stops with `quote_changed` and nothing is paid. The store makes the charge itself, so Portage can't lock the amount on the store's side. If the user would rather check the final amount and pay in their own browser, hand the checkout over instead (section 3).
 - Then buy: `portage buy --quote QUOTE_ID --yes --json`.
   - `needs_approval` again: the approval didn't count (not approved yet, or `person` needs the user's own). Go back to the `approve` step, don't re-run the dry run.
-  - `quote_changed`: the price rose since the quote (`quoted_total` and `current_total`, minor units). Nothing was bought. Show both, run a fresh `--dry-run` for a new quote, and ask again.
+  - `quote_changed`: the price rose since the quote (`quoted_total` and `current_total`, minor units). Nothing was bought. Show both, run a fresh `--dry-run` for a new quote, and ask again. With no `current_total`, the quote was saved by an older version that didn't record the exact item: dry-run again and get a new yes, even if it was already approved.
   - `checkout_mismatch`: the checkout no longer matched what was approved (item, qty, unit price, currency, or an extra priced line such as an add-on or something already in the store's cart; see `warnings`). It stopped before payment and nothing was bought. Show the mismatch, dry-run again for a new quote, and ask again.
   - `low_confidence`: the decision check held it (see `decisions.confidence`). Nothing was bought. Show the user the checkout at `checkout_url` and let them decide; don't retry to get a different answer. The hand-off spends the quote, so dry-run again if they want Portage to try once more.
   - `check_held`: one of the user's own checks held it (`decisions.checks`). Nothing was bought. Show what it said and the `checkout_url`, and let them decide; don't retry or touch the `checks` config to get past it.
