@@ -35,7 +35,8 @@ module Portage
 
       def call
         quote = @quotes.find(@quote_id)
-        return unusable(quote) if quote.nil? || quote["used_at"]
+        refused = unusable(quote)
+        return refused if refused
 
         summary = self.class.summary(quote, history: @history)
         return view(summary) if @view
@@ -70,6 +71,15 @@ module Portage
       def self.needs_approval(summary, message: nil, level: ApprovalPolicy::DEFAULT)
         { outcome: "needs_approval", quote_id: summary[:quote_id], summary: summary,
           message: message || relay_message(summary, level) }
+      end
+
+      # Also what `buy --quote` returns for the same quote
+      # (Cli.buy_from_quote). See Quotes.pinned?.
+      def self.unpinned(quote)
+        { outcome: "quote_changed", quote_id: quote["quote_id"], quoted_total: quote["total"],
+          quoted_currency: quote["currency"],
+          message: "Quote #{quote['quote_id']} was saved by an older version that didn't record the exact item, " \
+                   "so nothing was bought. Dry-run again for a new quote." }
       end
 
       def self.relay_message(summary, level)
@@ -122,14 +132,17 @@ module Portage
 
       def page(summary) = ProductPage.new(url: summary[:url], store: summary[:store]).open
 
-      # Same outcomes `buy --quote` reports for the same two cases.
+      # Same outcomes `buy --quote` reports for the same three cases, in the
+      # same order; nil for a quote that can be approved.
       def unusable(quote)
-        if quote
-          { outcome: "quote_used", quote_id: @quote_id,
-            message: "Quote #{@quote_id} has already been used — dry-run again for a new one." }
-        else
+        if quote.nil?
           { outcome: "quote_not_found", quote_id: @quote_id,
             message: "No saved quote #{@quote_id} — run `portage buy ... --dry-run --json` for a new one." }
+        elsif quote["used_at"]
+          { outcome: "quote_used", quote_id: @quote_id,
+            message: "Quote #{@quote_id} has already been used — dry-run again for a new one." }
+        elsif !Quotes.pinned?(quote)
+          self.class.unpinned(quote)
         end
       end
     end

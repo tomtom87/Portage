@@ -14,15 +14,21 @@ RSpec.describe Portage::Cli::Quotes do
   end
 
   it "saves an unapproved quote under a qt_ id, one file per quote" do
-    quote = create(offer_ref: "of_aaaaaa")
+    quote = create(offer_ref: "of_aaaaaa", item_id: "v1")
 
     expect(quote["quote_id"]).to match(/\Aqt_[0-9a-f]{12}\z/)
     expect(quotes.find(quote["quote_id"])).to eq(
       "quote_id" => quote["quote_id"], "offer_ref" => "of_aaaaaa", "store" => "https://shop.example",
-      "product_id" => "p1", "query" => "cold", "qty" => 2, "total" => 4800, "currency" => "USD",
+      "product_id" => "p1", "item_id" => "v1", "query" => "cold", "qty" => 2, "total" => 4800, "currency" => "USD",
       "title" => nil, "url" => nil, "store_notes" => [], "created_at" => 1_700_000_000, "approved" => false
     )
     expect(File).to exist(File.join(@dir, "#{quote['quote_id']}.json"))
+  end
+
+  it "calls a quote pinned only when it names an item" do
+    ["v1", 7].each { |id| expect(described_class.pinned?(create(item_id: id))).to be(true) }
+    [nil, ""].each { |id| expect(described_class.pinned?(create(item_id: id))).to be(false) }
+    expect(described_class.pinned?(create.except("item_id"))).to be(false)
   end
 
   it "returns nil for an unknown id, and never reads outside its directory" do

@@ -1,6 +1,6 @@
 # CLI JSON reference
 
-This page is the machine-readable contract of `portage` (gem `portage-cli` 0.20.0) for agents and scripts that drive it with `--json`.
+This page is the machine-readable contract of `portage` (gem `portage-cli` 0.20.1) for agents and scripts that drive it with `--json`.
 
 For flags and human-readable output, see the [CLI reference](../cli-reference.md). For how an agent loop uses these reports end to end, see [Agentic flow](../agentic-flow.md).
 
@@ -30,7 +30,7 @@ Diagnostics go to stderr, never into the JSON. Examples:
 |---|---|---|
 | `buy` | The report has `checkout: true` or `browse: true` | Both are false |
 | `find`, `compare` | At least one offer | No offers |
-| `pick`, `approve` | `picked`, `approved`, `viewed`, `needs_pick`, `needs_approval` | Any other outcome (`cancelled`, `search_not_found`, `offer_not_found`, `quote_not_found`, `quote_used`, `view_refused`, `no_terminal`, `invalid_option`, `error`) |
+| `pick`, `approve` | `picked`, `approved`, `viewed`, `needs_pick`, `needs_approval` | Any other outcome (`cancelled`, `search_not_found`, `offer_not_found`, `quote_not_found`, `quote_used`, `quote_changed`, `view_refused`, `no_terminal`, `invalid_option`, `error`) |
 | `doctor`, `configure`, `setup` | No finding has `level: "warning"` | At least one warning |
 | `policy set` | Applied | A lowering of `--require-approval` that wasn't confirmed at a terminal (nothing changed), or a usage error |
 | `history`, `policy show`, `orders list`, `orders reconcile`, `index show`, `index sources`, `browser profile init/status` | Always | Not used |
@@ -207,6 +207,7 @@ Checkout reports (those that created a checkout) add:
 | `currency` | string | Checkout currency. |
 | `totals` | array | The store's totals lines (minor units). |
 | `items` | array | What the checkout holds: `id`, `title`, `quantity`. |
+| `requested` | array | Only on `dry_run` (and the `needs_approval` made from one): the exact item asked of the store, `item_id`, `title`, `quantity`. The quote pins this `item_id`. |
 | `handoff` | object or null | See [handoff](#handoff-object). `null` on `dry_run`. |
 | `decisions` | object | See [decisions](#decisions). |
 | `legal_notice` | string | Only on `handoff_only`. |
@@ -218,7 +219,7 @@ Checkout reports (those that created a checkout) add:
 | `handoff_expected` | boolean | Only on `dry_run`, and only `true`: the store escalates this checkout, so a real run hands it off to the shopper (`requires_escalation`) instead of paying. |
 | `store_signals` | object | Only on a priced `dry_run` (and the `needs_approval` made from one). See [Store signals](#store-signals). |
 | `quote_id` | string | On `dry_run` (and `needs_approval`, `quote_changed`): the saved [quote](#quotes). Omitted if it couldn't be saved. |
-| `quoted_total`, `quoted_currency`, `current_total`, `current_currency` | integer, string | Only on `quote_changed`. Totals in minor units. |
+| `quoted_total`, `quoted_currency`, `current_total`, `current_currency` | integer, string | Only on `quote_changed`. Totals in minor units. No `current_*` when the quote doesn't name its exact item: the store wasn't asked. |
 | `summary` | object | Only on `needs_approval`. See [needs_approval](#needs_approval). |
 
 ### Outcomes
@@ -231,7 +232,7 @@ Only `purchased` means the order was placed.
 | `dry_run` | Checkout priced, `--dry-run` stopped it. Nothing charged. | no |
 | `needs_confirmation` | Checkout ready, `--yes` was not passed. | no |
 | `needs_approval` | A real `--yes` run had no quote approved enough for [`require_approval`](#policy-set-require-approval). Nothing was bought or handed off. See [needs_approval](#needs_approval). | no |
-| `quote_changed` | `--quote` run: the real checkout costs more than the quote (or is in another currency, or has no total, or the quote itself has none). Nothing was bought or handed off, and the quote stays usable. | no |
+| `quote_changed` | `--quote` run: the real checkout costs more than the quote (or is in another currency, or has no total, or the quote itself has none). Nothing was bought or handed off, and the quote stays usable. Also a quote saved before `portage-cli` 0.20.1, which doesn't name its exact item: it can't be bought or approved, so dry-run again. | no |
 | `offer_not_found` | `--offer REF` isn't a saved offer. | no |
 | `quote_not_found` | `--quote` names no saved quote. | no |
 | `quote_used` | The quote was already bought or handed off. | no |
@@ -472,9 +473,11 @@ Returned by `buy` when a real run (`--yes`, no `--dry-run`) isn't approved enoug
 
 ### quotes
 
-A `--dry-run` that priced a checkout saves a quote to `~/.portage/quotes/QUOTE_ID.json` and reports its `quote_id` (`qt_` and 12 hex digits). `buy --quote QUOTE_ID --yes` buys exactly it: the real run is capped at the quoted total and currency, and refuses with `quote_changed` if the checkout costs more. A quote saved without a total (a WebMCP preset dry run has none) caps nothing, so its run always refuses with `quote_changed`. Quotes never expire. Each is used once: it is spent by a `purchased` outcome or any hand-off. A `quote_changed`, `needs_approval` or error leaves it usable.
+A `--dry-run` that priced a checkout saves a quote to `~/.portage/quotes/QUOTE_ID.json` and reports its `quote_id` (`qt_` and 12 hex digits). `buy --quote QUOTE_ID --yes` buys exactly it. The real run asks the store for the same item, down to the size or colour the dry run priced, whatever has sold out or moved in the search results since. If that item is gone it ends in `no_match`, `store_refused` or `checkout_mismatch`, never in another one. It is also capped at the quoted total and currency, and refuses with `quote_changed` if the checkout costs more. A quote saved without a total (a WebMCP preset dry run has none) caps nothing, so its run always refuses with `quote_changed`. Quotes never expire. Each is used once: it is spent by a `purchased` outcome or any hand-off. A `quote_changed`, `needs_approval` or error leaves it usable.
 
-The file's fields (the format is private and may change): `quote_id`, `offer_ref`, `store`, `product_id`, `query`, `qty`, `total`, `currency`, `title`, `url`, `store_notes`, `created_at`, `approved` (boolean), and, once approved, `approved_by` (`person` or `agent_relayed`) and `approved_at`; and `used_at` once spent. A relayed yes never downgrades a quote the person already approved.
+The file's fields (the format is private and may change): `quote_id`, `offer_ref`, `store`, `product_id` (what was asked for, often the whole product), `item_id` (the exact item priced), `query`, `qty`, `total`, `currency`, `title`, `url`, `store_notes`, `created_at`, `approved` (boolean), and, once approved, `approved_by` (`person` or `agent_relayed`) and `approved_at`; and `used_at` once spent. A relayed yes never downgrades a quote the person already approved.
+
+Quotes saved before `portage-cli` 0.20.1 have no `item_id`. `buy --quote` and `approve` refuse them with `quote_changed`, even if already approved, because what they would buy isn't certain. Dry-run again for a new quote.
 
 ### Recording
 
@@ -674,7 +677,7 @@ Source: `cli/approve.rb`, `cli.rb` (`run_approve`)
 
 `needs_approval` is described under [buy](#needs_approval). `approved` carries `quote_id`, `approved_by`, `summary` and a `message` naming the next step, `portage buy --quote QUOTE_ID --yes`. `viewed` carries `quote_id`, `url`, `opened` and `message`, with the same host rule as `pick --view`; `view_refused` carries `quote_id`, `url`, `store` and `message`.
 
-Other outcomes: `quote_not_found`, `quote_used` (the quote was already bought or handed off), `cancelled`, `no_terminal`, and `error` (the approval couldn't be saved).
+Other outcomes: `quote_not_found`, `quote_used` (the quote was already bought or handed off), `quote_changed` (the quote was saved before `portage-cli` 0.20.1 and doesn't name its exact item, so dry-run again), `cancelled`, `no_terminal`, and `error` (the approval couldn't be saved).
 
 Whether an approval is enough to buy is the [approval policy's](#policy-set-require-approval) call, made when `buy --quote --yes` runs.
 

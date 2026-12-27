@@ -437,7 +437,8 @@ RSpec.describe Portage::Cli do
     let(:dry_run) do
       report.merge(outcome: "dry_run", checkout_id: "chk_1", checkout_status: "ready_for_complete", currency: "USD",
                    totals: [{ "type" => "total", "amount" => 2400 }],
-                   items: [{ id: "v1", title: "Cold Brew", quantity: 1 }])
+                   items: [{ id: "v1", title: "Cold Brew", quantity: 1 }],
+                   requested: [{ item_id: "v1", title: "Cold Brew", quantity: 1 }])
     end
     let(:purchased) { dry_run.merge(outcome: "purchased") }
     let(:quotes) { Portage::Cli::Quotes.new }
@@ -458,8 +459,8 @@ RSpec.describe Portage::Cli do
     end
 
     def saved_quote(**fields)
-      quotes.create(store: "https://shop.example", product_id: "p1", qty: 2, total: 2400, currency: "USD",
-                    query: "cold", **fields)
+      quotes.create(store: "https://shop.example", product_id: "p1", item_id: "v1", qty: 2, total: 2400,
+                    currency: "USD", query: "cold", **fields)
     end
 
     describe "--offer" do
@@ -563,7 +564,7 @@ RSpec.describe Portage::Cli do
         expect(calls.first).to include(url: "https://shop.example", product_id: "p1", query: "cold", qty: 2,
                                        yes: true, quote_total: 2400, quote_currency: "USD",
                                        quote_store: "https://shop.example", quote_title: "Cold Brew",
-                                       quote_id: quote["quote_id"])
+                                       quote_id: quote["quote_id"], quote_item_id: "v1")
       end
 
       it "reports Buy's quote_changed refusal with the quote_id, and leaves the quote unspent" do
@@ -1539,7 +1540,8 @@ RSpec.describe Portage::Cli do
     let(:dry_run) do
       report.merge(outcome: "dry_run", checkout_id: "chk_1", checkout_status: "ready_for_complete", currency: "USD",
                    totals: [{ "type" => "total", "amount" => 2400 }],
-                   items: [{ id: "v1", title: "Cold Brew", quantity: 1 }])
+                   items: [{ id: "v1", title: "Cold Brew", quantity: 1 }],
+                   requested: [{ item_id: "v1", title: "Cold Brew", quantity: 1 }])
     end
     let(:purchased) { dry_run.merge(outcome: "purchased") }
     let(:offers) do
@@ -1585,8 +1587,9 @@ RSpec.describe Portage::Cli do
     end
 
     def saved_quote(**fields)
-      quotes.create(store: "https://shop.example", product_id: "p1", qty: 2, total: 2400, currency: "USD",
-                    query: "cold", title: "Cold Brew", url: "https://shop.example/products/cold", **fields)
+      quotes.create(store: "https://shop.example", product_id: "p1", item_id: "v1", qty: 2, total: 2400,
+                    currency: "USD", query: "cold", title: "Cold Brew",
+                    url: "https://shop.example/products/cold", **fields)
     end
 
     def at_terminal(*answers)
@@ -1771,7 +1774,7 @@ RSpec.describe Portage::Cli do
 
       it "falls back to the offer's title and url for a quote saved without them" do
         search!
-        quote = quotes.create(store: "https://shop.example", product_id: "p1", qty: 1, total: 2400,
+        quote = quotes.create(store: "https://shop.example", product_id: "p1", item_id: "v1", qty: 1, total: 2400,
                               currency: "USD", offer_ref: "of_aaaaaa")
 
         out = json_of { described_class.run(["approve", quote["quote_id"], "--json"]) }

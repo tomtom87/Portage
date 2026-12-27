@@ -132,6 +132,10 @@ module Portage
       #   go into its `approved_quote` (see #confidence_quote).
       # @param quote_id [String, nil] the approved quote's id. Sent only to
       #   the shopper's own Checks, never to the confidence check's backend.
+      # @param quote_item_id [String, nil] set by `buy --quote`: the exact
+      #   item id the dry run asked the store for. It replaces product_id:,
+      #   and the run buys that item or reports `no_match`, never another
+      #   size or product. See #requested?.
       # rubocop:disable Metrics/ParameterLists, Metrics/MethodLength, Metrics/AbcSize -- all keywords; one per flag, plus
       # injectable collaborators, each assigned to its own ivar
       def initialize(url:, query:, qty: 1, payment_token: nil, yes: false, dry_run: false, product_id: nil,
@@ -139,7 +143,7 @@ module Portage
                      transaction_log: nil, max_price: nil, webmcp_bridge: nil, webmcp_mappings: nil,
                      webmcp_mapping_confirm: nil, autofill: nil, webmcp_autofill_confirm: nil, json: false,
                      quote_total: nil, quote_currency: nil, quote_store: nil, quote_title: nil,
-                     quote_id: nil)
+                     quote_id: nil, quote_item_id: nil)
         # rubocop:enable Metrics/ParameterLists, Metrics/MethodLength, Metrics/AbcSize
         @uri = SecureUrl.parse(url)
         @query = query
@@ -147,7 +151,7 @@ module Portage
         @payment_token = payment_token
         @yes = yes
         @dry_run = dry_run
-        @product_id = product_id
+        @product_id = quote_item_id || product_id
         @auto_open = auto_open
         @notify_webhook = notify_webhook
         @handoff_target = handoff_target
@@ -164,6 +168,7 @@ module Portage
         @quote_store = quote_store
         @quote_title = quote_title
         @quote_id = quote_id
+        @quote_item_id = quote_item_id
         @webmcp_bridge = webmcp_bridge
         @decisions = {}
       end
@@ -598,9 +603,10 @@ module Portage
           return build_report(source: "webmcp", outcome: "no_match", browse: true, checkout: true,
                               products: products, message: no_match_message)
         end
-        return webmcp_handoff_dry_run_report(products, product, preset) if @dry_run
 
         @product = product
+        return webmcp_handoff_dry_run_report(products, product, preset) if @dry_run
+
         cart = webmcp_build_cart(session, product)
         held = webmcp_cart_held_report(products, product, cart)
         return held if held
@@ -697,7 +703,7 @@ module Portage
       def webmcp_handoff_dry_run_report(products, product, preset)
         build_report(
           source: "webmcp", outcome: "dry_run", browse: true, checkout: true, products: products, handoff: nil,
-          decisions: @decisions.dup,
+          decisions: @decisions.dup, requested: requested_items,
           would: { line_items: [{ product_id: line_item_id_of(product), quantity: @qty }],
                    handoff_checkout: preset.handoff_checkout, autofill: webmcp_autofill_approved? },
           message: "Dry run — would add #{product['title'] || line_item_id_of(product)} to the store's cart and " \
@@ -1081,7 +1087,18 @@ module Portage
         products = products.select { |product| within_max_price?(product) }
         return products.find { |product| available?(product) } || products.first unless @product_id
 
-        products.find { |product| product_id_of(product) == @product_id || variant_matching(product, @product_id) }
+        products.find { |product| requested?(product) }
+      end
+
+      # A quoted item is matched on the id that would be sent to the store,
+      # not on the product's: a product quoted without sizes can have them by
+      # now, and its own id would still match while #line_item_id_of picked a
+      # size nobody approved. Stock isn't checked, so the store answers for
+      # the quoted item itself.
+      def requested?(product)
+        return line_item_id_of(product) == @quote_item_id if @quote_item_id
+
+        product_id_of(product) == @product_id || variant_matching(product, @product_id)
       end
 
       # nil `id` matches nothing — a product's variants are never searched
@@ -1417,6 +1434,14 @@ module Portage
         [@product["title"], variant_matching(@product, item_id)&.dig("title")].compact.uniq.join(" — ")
       end
 
+      # What a dry run asked the store for, which is what its quote pins
+      # (Cli.save_quote). The checkout's own `items:` can't say: a store may
+      # add lines, or drop the one that was asked for.
+      def requested_items
+        item_id = line_item_id_of(@product)
+        [{ item_id: item_id, title: picked_title(item_id), quantity: @qty }]
+      end
+
       # What `buy --quote` pinned, as the person approved it. nil on a run
       # with no quote.
       def confidence_quote
@@ -1739,7 +1764,8 @@ module Portage
           message += " #{held}"
           extra[:check_held] = true
         end
-        checkout_report(source, products, checkout, outcome: "dry_run", warnings: warnings, message: message, **extra)
+        checkout_report(source, products, checkout, outcome: "dry_run", warnings: warnings, message: message,
+                                                    requested: requested_items, **extra)
       end
 
       # Checks run on a dry run too, flagging rather than stopping, like a
