@@ -89,6 +89,10 @@ clawhub skill publish ./plugins/buy/skills/shop-research --slug portage-shop-res
 4. Tell the user that `--wait` sits quietly for several minutes during the security scan and must not be restarted. "Version not found" until then is normal.
 5. A listing going live doesn't mean it passed. Read the verdict with `clawhub skill verify @tomtom87/<slug> --version <ver>`, and every finding with `clawhub scan download @tomtom87/<slug> --version <ver> -o <scratchpad>/scan.zip` (`--kind plugin` for the plugin). Findings can still be added a few minutes after it goes live, so read them again before calling it done. Compare the published file hashes with the repo.
 
+## Hermes plugin
+
+`hermes-plugin/` (the package behind the Hermes catalog listing, `docs/plans/hermes-listing.md`) has its own `version` in `plugin.json`, separate from the gems and skills. Bump it only when a file in that folder changes; the listing then needs a new SHA and version, which the user submits.
+
 ## Finish
 
 Report what shipped and anything not verified (for example, a step the user did themselves).

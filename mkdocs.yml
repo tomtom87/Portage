@@ -119,6 +119,7 @@ plugins:
           - skills/buy.md
           - skills/shop-research.md
           - skills/openclaw-plugin.md
+          - skills/hermes.md
           - skills/outcomes.md
           - skills/handoff-only.md
           - skills/restock.md
@@ -182,6 +183,7 @@ nav:
       - buy (plugin): skills/buy.md
       - shop-research (plugin): skills/shop-research.md
       - OpenClaw plugin: skills/openclaw-plugin.md
+      - Hermes Agent: skills/hermes.md
       - "buy: outcomes": skills/outcomes.md
       - "buy: hand-off-only retailers": skills/handoff-only.md
       - "buy: reorders and restock lists": skills/restock.md
