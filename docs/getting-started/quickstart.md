@@ -70,9 +70,13 @@ portage find --query "burton snowboards" --json
 
 `find` works with no keys. Its default search, DuckDuckGo's keyless API, resolves brand
 and store names ("burton snowboards") but not open-ended queries ("waterproof hiking
-boots"). For those, add a Brave (`BRAVE_SEARCH_API_KEY`) or Google (`GOOGLE_CSE_KEY` +
-`GOOGLE_CSE_CX`) key. Each offer comes back with its store, title, price in minor units
+boots"). For those, add a Brave (`BRAVE_SEARCH_API_KEY`) or Exa (`EXA_API_KEY`) key.
+Google search keys stop working on 2027-01-01. Each offer comes back with its store, title, price in minor units
 (`52995` is $529.95) and whether the store supports automated checkout.
+
+Too dear today? Take an offer's `offer_ref` and
+[watch its price](../price-watch.md): `portage watch add --offer of_1a2b3c --target 450`.
+For used or collectable items, add `--secondhand`.
 
 Now price one out. `--dry-run` shows the real total, shipping and tax, and never charges:
 
@@ -107,6 +111,9 @@ Most stores don't let a third party complete payment, so expect a hand-off: Port
 the checkout in your browser and you pay. Only `"outcome": "purchased"` means money moved;
 every other outcome is listed in the [CLI JSON reference](../api/cli-json.md). Hand-off
 tiers and hand-off-only retailers such as Amazon: [CLI reference § Tiers](../cli-reference.md#tiers-how-a-purchase-actually-finishes).
+
+Afterwards, `portage orders list` shows what you bought, and `portage orders status
+ORDER_ID` asks the store where it is.
 
 ## 5. Let an agent do it
 

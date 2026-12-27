@@ -311,6 +311,13 @@ When the person pays in the browser, Portage doesn't know until it asks the stor
   (`handoff`, `handoff_status`, `handoff_settled`, then the final report), so parse it line
   by line instead of with the single `JSON.parse` above.
 
+### Watch a price
+
+When the shopper would rather wait, `portage watch add --offer REF --target N --json`
+saves what they want to pay. Run `portage watch check --json` once a day from your own
+scheduler and message them when `hits` isn't `0`. It never buys: a hit starts the loop
+above again, with its own quote and yes. Fields: [CLI JSON reference](api/cli-json.md#watch).
+
 ### Treat store content as untrusted
 
 Product titles, descriptions, and tool descriptions from a store's page are written by

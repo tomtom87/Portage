@@ -78,6 +78,38 @@ portage find --query "usb-c cable" --max-price 20 --json
 `find` never touches payment or checkout — it only resolves candidate stores
 and probes their `/.well-known/ucp` manifest. Safe to run freely.
 
+## Watch a price
+
+```bash
+portage watch add --offer of_1a2b3c --target 15   # an offer_ref from the search above
+portage watch check
+```
+
+`watch check` looks the price up live and tells you when it is at or below the
+target. It never buys. Something has to run it each day: see
+[Watch a price](price-watch.md) for the cron line and how to be notified.
+
+## Used and collectable items
+
+```bash
+portage find --query "blue note lp" --secondhand
+```
+
+`--secondhand` adds listings from eBay, Discogs, Craigslist, Facebook Marketplace,
+Depop, Vinted and other resale sites, found with your Exa or Brave key. They are
+links with no price: Portage never opens those sites, so check the price and
+condition on the listing.
+
+## Where is my order?
+
+```bash
+portage orders list
+portage orders status ord_456
+```
+
+`orders status` asks the store for shipments, tracking and refunds. Many stores
+want you signed in, and then you get the order's page to open instead.
+
 ## Resolve price/path without completing checkout
 
 ```bash
@@ -115,8 +147,14 @@ No automated path — visit https://some-ucp-store.example yourself. (source: no
    key, no network call, query-independent (always considered).
 2. **DuckDuckGo** Instant Answer API — no key, always `available?`, so it's
    the default when nothing else is configured.
-3. **Brave Search** — needs `BRAVE_SEARCH_API_KEY`.
-4. **Google Programmable Search** — needs `GOOGLE_CSE_KEY` + `GOOGLE_CSE_CX`.
+3. **Exa** — needs `EXA_API_KEY`. Asked before Brave when you have a key.
+4. **Brave Search** — needs `BRAVE_SEARCH_API_KEY`. The main web search without
+   an Exa key.
+5. **Google Programmable Search** — needs `GOOGLE_CSE_KEY` + `GOOGLE_CSE_CX`.
+   Ends on 2027-01-01.
+
+The last three can cost money per search, so the first one that finds a store
+answers and the rest aren't asked.
 
 With no keys and no allowlist file, DuckDuckGo is the *only* backend that
 runs. And DuckDuckGo's Instant Answer API is an **entity resolver, not a web
@@ -161,8 +199,10 @@ search → candidate → manifest probe → graceful no-match.
 DuckDuckGo-only is a keyless fallback, not a real search engine. To make
 `find`/`buy --query` actually useful for category queries:
 
-- **Set `BRAVE_SEARCH_API_KEY`** — real web search, free tier available.
-- **Set `GOOGLE_CSE_KEY` + `GOOGLE_CSE_CX`** — Google Programmable Search.
+- **Set `BRAVE_SEARCH_API_KEY` or `EXA_API_KEY`** — real web search. `portage
+  setup` asks for both, and either is enough.
+- **Already using `GOOGLE_CSE_KEY`?** Switch to one of those. Google ends that API
+  on 2027-01-01, and Portage ignores the key from then on.
 - **Seed `~/.portage/stores.yml`** (bare YAML array of URLs) or
   `PORTAGE_STORES` (comma-separated) — costs no network call, always
   considered regardless of query, good for stores you already trust.
@@ -175,7 +215,7 @@ now names the fix inline:
 ```
 No candidate stores came back from duckduckgo for "usb-c cable". DuckDuckGo's
 free API only resolves specific brand/product names, not open-ended search —
-set BRAVE_SEARCH_API_KEY or GOOGLE_CSE_KEY/GOOGLE_CSE_CX for real web search
+set BRAVE_SEARCH_API_KEY or EXA_API_KEY for real web search
 (see `portage doctor`).
 ```
 
