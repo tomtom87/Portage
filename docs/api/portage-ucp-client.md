@@ -1,6 +1,6 @@
 # portage-ucp-client API
 
-`portage-ucp-client` (0.9.0) is the buyer side of UCP: use it when your Ruby shopping agent needs to discover a store, or drive its own `Adapter`, and place an order through one `Session` object.
+`portage-ucp-client` (0.10.0) is the buyer side of UCP: use it when your Ruby shopping agent needs to discover a store, or drive its own `Adapter`, and place an order through one `Session` object.
 
 Require it after the core gem. The core gem's API is on [portage-ucp](portage-ucp.md).
 
@@ -159,6 +159,9 @@ All inherit from `Portage::Ucp::Client::Error < StandardError`.
 |---|---|---|
 | `DiscoveryError` | `Client.discover` | The manifest GET is not 2xx, the body is not JSON, or the host is unreachable (any other `StandardError`, message includes the class). Looks the same as "store does not run UCP". |
 | `ManifestShapeError < DiscoveryError` | `Client.discover` | The manifest parsed but has no `mcp` or `rest` service entry (the message lists the transports it saw). The store does run UCP, so do not treat it like a 404. Rescue it before `DiscoveryError`. |
+| `EndpointError < DiscoveryError` | `Client.discover` | The manifest was fine but the endpoint it names failed: a bad certificate, a refused connection, a malformed address. `#cause` has the original error. |
+| `InsecureEndpointError < DiscoveryError` | `Client.discover`, `Client.connect` | The endpoint is plain http outside this machine or a private network. Nothing was sent to it. |
+| `UnsupportedProxyError` | `Client.discover`, `Client.connect`, any HTTP call | The proxy set for the call is a chain, a gateway or needs proxy headers. Not a `DiscoveryError`: the settings are at fault, not the store. |
 | `MissingAgentProfileError` | Http and Rest transports | Any HTTP call without `meta: { agent_profile: url }`. |
 | `ServerError` | All transports | A tool result has `isError: true`. `#message` is the server's text. See below. |
 | `PaymentPermissionError` | Http and Rest transports | `complete_checkout` is refused for lack of permission. Matched by message pattern `/forbidden\|not enabled\|not granted\|checkout.?completion/i`. Fall back to the checkout's `continue_url`. See [tool gating](../ucp-tool-gating-investigation.md). |
