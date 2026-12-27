@@ -6,6 +6,9 @@ pre-1.0, so APIs may still shift between minor versions.
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-27
+
+- **Changed: requires `portage-ucp` `~> 0.18`,** for its per-currency minor units.
 - **Fix: amounts in currencies without two decimals.** Products and orders were sent as hundredths, so ¥5000 went out as `500000`. Carts and checkouts passed on the shop's own integer, whose scale is WooCommerce's "number of decimals" setting: a yen shop left on the default of 2 also sent `500000`, and a USD shop set to 0 sent $5 as `5`. All are now in the currency's own minor units, as UCP requires. `Mapper.minor_units` and `minor_units_from_subunits` now take the currency. The next release must require the `portage-ucp` release that adds `Support::Amounts.exponent`; the gemspec constraint changes in that release commit.
 - **Documented: a checkout paid in the browser still reads as `incomplete` from a new process.** Unlike the BigCommerce, Magento, Wix and Shopify adapters, this one adds no platform lookup: the shopper pays from a cloned session, and nothing on a WooCommerce order links back to the Cart-Token, so there is no reliable signal to report `completed` from. See the comment on `Adapter#get_checkout`. No behaviour change.
 
