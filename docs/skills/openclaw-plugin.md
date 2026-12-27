@@ -30,7 +30,7 @@ Run `portage setup` yourself in a terminal first (shipping address, search keys,
 Then install the plugin from ClawHub:
 
 ```bash
-openclaw plugins install clawhub:tomtom87/portage
+openclaw plugins install clawhub:@tomtom87/portage
 ```
 
 To install from a local checkout instead, build it first (`npm ci && npm run build` in `openclaw-plugin/`, Node 24 or newer) and use `openclaw plugins install --link ./openclaw-plugin`.

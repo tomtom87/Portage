@@ -30,7 +30,7 @@ Run `portage setup` yourself in a terminal first (shipping address, search keys,
 From ClawHub:
 
 ```bash
-openclaw plugins install clawhub:tomtom87/portage
+openclaw plugins install clawhub:@tomtom87/portage
 ```
 
 From a local checkout (build first, see Development):
