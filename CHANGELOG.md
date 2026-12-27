@@ -9,6 +9,7 @@ this project is pre-1.0, so APIs may still shift between minor versions.
 
 ## [Unreleased]
 
+- **`buy` plugin 0.13.1: the `buy` skill says how the approved total is enforced.** ClawHub's scan of `portage-buy` 0.13.0 read the final total warning as permission to charge more than the user approved. The skill now says what `portage buy --quote` does: it reads the store's live checkout right before paying and stops with `quote_changed` if the total is higher, missing or in another currency. It also says the store makes the charge, offers a hand-off to users who want to check the amount themselves, and treats a higher total on the receipt as a problem to raise with the store. No CLI or gem change.
 - **OpenClaw plugin `@tomtom87/portage` 0.12.0: it catches up with release sets 0.26.0 to 0.28.0.** The tools already returned the CLI's whole report; now their descriptions, output schemas and the `portage-openclaw` skill say what to do with the new parts. Agents pass on every `store_signals` note before the shopper approves (and run `portage_check` before a hand-off, which doesn't report on the store), show the `warnings` on a purchase, and know `untrusted_connection`, `total_unknown` and `check_held`. The bundled `buy` and `shop-research` skills are the `buy` plugin 0.13.0's. The plugin still accepts `portage-cli` 0.12.0; its README and docs page list which features need 0.17.0, 0.18.0 or 0.20.0. No gem changed.
 
 ## [0.28.0] - 2026-12-27
