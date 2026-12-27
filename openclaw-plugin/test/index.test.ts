@@ -19,18 +19,18 @@ describe("plugin entry", () => {
       registerTool: (tool: unknown, opts: unknown) => registered.push({ tool, opts }),
       runtime: { system: { runCommandWithTimeout } },
     });
-    expect(registered).toHaveLength(24);
+    expect(registered).toHaveLength(25);
     const optional = new Set([
       "portage_pick", "portage_dry_run", "portage_approve", "portage_buy_quote", "portage_handoff",
       "portage_index_add", "portage_index_remove", "portage_index_build", "portage_index_refresh",
-      "portage_browser_import",
+      "portage_browser_import", "portage_watch",
     ]);
     for (const { tool, opts } of registered) {
       expect(tool.parameters.type).toBe("object");
       expect(opts).toEqual({ name: tool.name, optional: optional.has(tool.name) });
       expect(tool.description.length).toBeGreaterThan(10);
     }
-    expect(registered.filter((r) => r.opts.optional)).toHaveLength(10);
+    expect(registered.filter((r) => r.opts.optional)).toHaveLength(11);
     expect(registered.filter((r) => !r.opts.optional)).toHaveLength(14);
     const find = registered.find((r) => r.tool.name === "portage_find")!.tool;
     const res = await find.execute("call1", { query: "mug" });
@@ -58,7 +58,7 @@ describe("manifest", () => {
       .map(([n]) => n);
     expect(flagged.sort()).toEqual(allTools.filter((t) => t.sideEffecting).map((t) => t.name).sort());
     expect(allTools.filter((t) => t.sideEffecting && !t.optional)).toEqual([]);
-    expect(flagged).toHaveLength(10);
+    expect(flagged).toHaveLength(11);
   });
 
   it("declares the skills directory, which holds the bundled and hand-written skills", () => {

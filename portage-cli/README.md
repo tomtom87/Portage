@@ -880,7 +880,9 @@ never approves on its own), `buy_quote` (`buy --quote QUOTE_ID --yes`),
 `hand_off` (opens the store's checkout for the shopper to pay),
 `reconcile_orders` (`orders reconcile`, or `orders status` with an `order_id` or
 a `pending_payment` checkout id), `add_store` (`index add URL`, with
-`crawl` for its products) and `import_browser_history` (`browser import`: a
+`crawl` for its products), `watch_price` (`watch add`, `check`, `list` or
+`remove`: it saves a target price and looks it up when called, and never buys)
+and `import_browser_history` (`browser import`: a
 preview by default that saves nothing, saving only with `confirm: true` after the
 shopper approved it; at most 15 unknown domains probed per call).
 

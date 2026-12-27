@@ -13,7 +13,7 @@ The `buy` and `shop-research` skills describe the flow and the judgement calls, 
 
 ## Rules
 
-- **Use the tools, not a shell.** Prefer `portage_*` over running `portage` yourself. Use a shell only for something no tool covers (for example `portage --version` or `portage watch`), and never to get round a limit: no `--yes` on an offer or URL, no `--payment-token`, no `policy set`, no `payment enroll|remove|revoke|freeze|set-default`, no `history clear`, and never read `~/.portage/.env`, `policy.json` or `quotes/`.
+- **Use the tools, not a shell.** Prefer `portage_*` over running `portage` yourself. Use a shell only for something no tool covers (for example `portage --version`), and never to get round a limit: no `--yes` on an offer or URL, no `--payment-token`, no `policy set`, no `payment enroll|remove|revoke|freeze|set-default`, no `history clear`, and never read `~/.portage/.env`, `policy.json` or `quotes/`.
 - **No direct checkout.** Never call a store's UCP or MCP endpoint, cart, checkout or payment API yourself, with a shell, a web fetch or a browser. Every price, cart and payment goes through `portage_*`, so Portage's spending policy, approval and checkout-mismatch checks always apply. If `portage` is missing or too old, tell the user to install or upgrade it and stop.
 - **A missing tool is the user's call.** Everything marked "optional" below is off until the user enables it in OpenClaw. If one isn't available, say which tool to enable and wait. Do not shell out around it.
 - **Ids are passed verbatim.** Quote ids look like `qt_0123456789ab`, offer refs like `of_1a2b3c`, search ids like `se_...`. Copy them from the last result. Never invent or guess one.
@@ -58,10 +58,12 @@ If `portage_check` returns no `store_signals`, the CLI is older than 0.20.0: sug
 | Buy the approved quote | `portage_buy_quote` | `quote_id` | optional |
 | Hand the checkout to the user | `portage_handoff` | `offer`, or `store` + `query` + `product_id`; `qty`; `target` (`default`, `print`, `profile`); `wait` | optional |
 | Track the order | `portage_orders_reconcile` | `order_id` (shipping), `pending_payment` (after `payment_pending`) or `checkout` (a hand-off) | on |
-| Watch a price | No tool yet: run `portage watch add`, `check`, `list` or `remove` in a shell, as `shop-research` says. It never spends. Schedule the daily `portage watch check --json` with OpenClaw's own scheduler | shell |
+| Watch a price | `portage_watch` | `action`: `add` (`offer` + `target`, or `query` + `target` + `currency`; `store`, `product_id`), `check` (`watch_id`, or none for all), `list`, `remove` (`watch_id`) | optional |
 | Reorder or restock: what was ordered before | `portage_orders_reconcile`, then `portage_history` | `kind: purchases` | on |
 
 Flow: `portage_doctor`, then `portage_find` or `portage_find_store`, then `portage_check` and `portage_compare` as needed, then `portage_pick` (the user chooses), `portage_dry_run`, `portage_approve`, `portage_buy_quote`. A dry run report with no `quote_id` means there is nothing to approve. For hand-off-only stores, or when the user wants to pay themselves, use `portage_handoff` instead of the approve and buy steps, and give them the `checkout_url`.
+
+**Price watches** follow `shop-research`'s "Watch a price", with `portage_watch` for each `portage watch` command. Nothing checks by itself: with OpenClaw's own scheduler, set up one daily job that calls `portage_watch` with `action: check` and reports hits. A hit is only news. If the user wants the item, start at `portage_dry_run` with its `offer_ref`.
 
 **Reorders and restock lists** follow the `buy` skill's `restock.md`. No tool covers `portage orders list`, so read `portage_history` instead: only an `outcome` of `purchased` was bought, and a `dry_run` is a price check. Price a past item with `portage_dry_run` (`store`, `query`, `product_id`, `qty`), then approve and buy each line on its own quote.
 

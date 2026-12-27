@@ -78,10 +78,17 @@ module Portage
           raise InputError, "#{name} must be an integer from 1 to #{MAX_INT}"
         end
 
-        def price(name, value)
-          return value if value.is_a?(Numeric) && value.finite? && value.positive? && value <= MAX_PRICE
+        def price(name, value, max: MAX_PRICE)
+          return value if value.is_a?(Numeric) && value.finite? && value.positive? && value <= max
 
-          raise InputError, "#{name} must be a positive number up to #{MAX_PRICE}"
+          raise InputError, "#{name} must be a positive number up to #{max}"
+        end
+
+        def currency(name, value)
+          s = text(name, value)
+          raise InputError, "#{name} must be a three-letter code such as USD" unless s.match?(/\A[A-Za-z]{3}\z/)
+
+          s
         end
 
         # A strict boolean: only true or false, never a string, number or nil.
@@ -130,6 +137,51 @@ module Portage
 
           ["buy", url("store", params[:store]), "--query", text("query", params[:query]),
            "--product-id", token("product_id", params[:product_id])]
+        end
+
+        # `portage watch`'s subcommands, and the params each one takes.
+        WATCH_PARAMS = { "add" => %i[offer query store product_id target currency], "check" => %i[watch_id],
+                         "list" => [], "remove" => %i[watch_id] }.freeze
+        # What `watch add --target` takes. Above MAX_PRICE because a target is
+        # in the store's own currency: a laptop is millions of won.
+        MAX_TARGET = 999_999_999_999
+
+        def watch_argv(params)
+          action = one_of("action", params[:action], WATCH_PARAMS.keys)
+          stray = (WATCH_PARAMS.values.flatten.uniq - WATCH_PARAMS[action]).select { |k| params.key?(k) }
+          raise InputError, "#{action} does not take #{stray.join(', ')}" if stray.any?
+          raise InputError, "remove needs watch_id" if action == "remove" && !params.key?(:watch_id)
+
+          argv = ["watch", action]
+          argv.concat(watch_target(params)) if action == "add"
+          argv << ident("watch_id", params[:watch_id]) if params.key?(:watch_id)
+          argv << "--json"
+        end
+
+        # `--offer REF`, or `--query Q --currency CUR [--store URL [--product-id ID]]`, plus `--target N`.
+        def watch_target(params)
+          require_watch_item(params)
+          argv = []
+          opt(argv, "--offer", params, :offer) { |v| ident("offer", v) }
+          opt(argv, "--query", params, :query) { |v| text("query", v) }
+          opt(argv, "--store", params, :store) { |v| url("store", v) }
+          opt(argv, "--product-id", params, :product_id) { |v| token("product_id", v) }
+          argv.push("--target", price("target", params[:target], max: MAX_TARGET).to_s)
+          opt(argv, "--currency", params, :currency) { |v| currency("currency", v) }
+          argv
+        end
+
+        def require_watch_item(params)
+          given = params.keys
+          raise InputError, "add needs target" unless given.include?(:target)
+          raise InputError, "product_id needs store" if given.include?(:product_id) && !given.include?(:store)
+
+          if given.include?(:offer)
+            raise InputError, "give either offer, or query with currency, not both" if
+              given.intersect?(%i[query store product_id])
+          elsif (%i[query currency] - given).any?
+            raise InputError, "add needs offer, or query with currency"
+          end
         end
 
         HANDOFF_TARGETS = %w[default print profile].freeze
@@ -548,6 +600,46 @@ module Portage
               argv << "--crawl" if p.key?(:crawl) && flag("crawl", p[:crawl])
               argv << "--json"
             end
+          },
+          "watch_price" => {
+            title: "Watch a price",
+            description: "Save what the shopper wants to pay for something, and look later whether a store " \
+                         "got there. It never buys, quotes or approves. `action` add saves a watch: agree the " \
+                         "item and target with the shopper, then give target with an offer (an offer_ref from " \
+                         "find_products or compare_prices), or with query and currency, plus store, and " \
+                         "product_id for one item or size; without store the cheapest match anywhere counts, " \
+                         "which can be the wrong thing. check looks prices up live, once: every active watch, " \
+                         "or only watch_id. Nothing checks by itself, so call check once a day from your " \
+                         "host's scheduler, or tell the shopper to run `portage watch check` from cron. list " \
+                         "shows saved watches. remove deletes one: only when the shopper asks. add and remove " \
+                         "return the watch; list returns watches[]; check returns hits and watches[], each " \
+                         "with an outcome. Only hit is a price drop: tell the shopper title, store, amount " \
+                         "(minor units, before shipping and tax) and url. A watch ends after its hit; a hit " \
+                         "with notify_error stays on. Any other outcome is not a drop, and not_found doesn't " \
+                         "mean sold out; if misses reaches 3, say the price can't be seen and why (message). " \
+                         "A hit is not approval to buy: if the shopper wants it, pass its offer_ref to " \
+                         "quote_purchase and start there. check also sends the shopper's own notifications " \
+                         "if they set any up. If it times out, list shows what it found (status hit), and " \
+                         "another check does the rest. #{UNTRUSTED}",
+            properties: {
+              action: { type: "string", enum: WATCH_PARAMS.keys, description: "What to do." },
+              offer: { type: "string",
+                       description: "add: offer ref to watch, e.g. of_1a2b3c. Not with query, store or product_id." },
+              query: { type: "string", description: "add: what to look for, when there is no offer; with currency." },
+              store: STORE_URL.merge(description: "add: only at this store URL (http or https); with query."),
+              product_id: { type: "string",
+                            description: "add: only this product, or this variant (size, colour); with store." },
+              target: { type: "number", exclusiveMinimum: 0, maximum: MAX_TARGET,
+                        description: "add: the most the shopper would pay, in major units (45.5 = 45.50)." },
+              currency: { type: "string", description: "add: the currency the store charges in, e.g. USD. Needed " \
+                                                       "with query; an offer brings its own." },
+              watch_id: { type: "string", description: "check or remove: the watch's id, e.g. w_1a2b3c4d." }
+            },
+            required: %w[action],
+            # Destructive because remove deletes a watch.
+            annotations: { read_only_hint: false, destructive_hint: true, idempotent_hint: false,
+                           open_world_hint: true },
+            argv: ->(p) { watch_argv(p) }
           },
           "hand_off" => {
             title: "Hand the checkout to the shopper to pay",

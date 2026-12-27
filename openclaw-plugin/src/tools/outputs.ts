@@ -181,3 +181,15 @@ export const dryRunOutput = loose(outcomeProps);
 export const approveOutput = loose(outcomeProps);
 export const buyQuoteOutput = loose(outcomeProps);
 export const handoffOutput = loose(outcomeProps);
+
+/** `watch`: `add` and `remove` print one watch, `list` prints `watches`, `check` adds `hits` and an `outcome` to each. */
+export const watchOutput = loose({
+  ...common,
+  id: str("w_..., for watch_id."),
+  query: str(),
+  status: str("active, or hit once the user has been told."),
+  target: Type.Integer({ description: "Minor units of currency." }),
+  currency: str(),
+  hits: Type.Integer({ description: "How many watches are at or below their target." }),
+  watches: objs(),
+});

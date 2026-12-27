@@ -6,6 +6,8 @@ pre-1.0, so APIs may still shift between minor versions.
 
 ## [Unreleased]
 
+- **Added: the MCP server's `watch_price` tool** runs `portage watch add`, `check`, `list` and `remove`, so an agent with no shell can watch a price. It never buys, quotes or approves, and nothing checks by itself. 16 tools.
+
 ## [0.21.0] - 2026-12-27
 
 - **Changed: requires `portage-ucp` `~> 0.18`,** for its per-currency minor units.

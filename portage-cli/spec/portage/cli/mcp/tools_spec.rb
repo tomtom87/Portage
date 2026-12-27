@@ -81,7 +81,19 @@ RSpec.describe Portage::Cli::Mcp::Tools do
         %w[browser import --max-probes 15 --exclude a.example --dry-run --json],
       ["add_store", { url: "https://s.example" }] => %w[index add https://s.example --json],
       ["add_store", { url: "https://s.example", crawl: false }] => %w[index add https://s.example --json],
-      ["add_store", { url: "https://s.example", crawl: true }] => %w[index add https://s.example --crawl --json]
+      ["add_store", { url: "https://s.example", crawl: true }] => %w[index add https://s.example --crawl --json],
+      ["watch_price", { action: "add", offer: "of_1a2b3c", target: 20 }] =>
+        %w[watch add --offer of_1a2b3c --target 20 --json],
+      ["watch_price", { action: "add", query: "mug", target: 45.5, currency: "USD" }] =>
+        %w[watch add --query mug --target 45.5 --currency USD --json],
+      ["watch_price", { action: "add", query: "mug", store: "https://s.example", product_id: "gid://x/1",
+                        target: 2_500_000, currency: "KRW" }] =>
+        %w[watch add --query mug --store https://s.example --product-id gid://x/1 --target 2500000
+           --currency KRW --json],
+      ["watch_price", { action: "check" }] => %w[watch check --json],
+      ["watch_price", { action: "check", watch_id: "w_1a2b3c4d" }] => %w[watch check w_1a2b3c4d --json],
+      ["watch_price", { action: "list" }] => %w[watch list --json],
+      ["watch_price", { action: "remove", watch_id: "w_1a2b3c4d" }] => %w[watch remove w_1a2b3c4d --json]
     }.each do |(name, params), argv|
       it "#{name} #{params} runs #{argv.join(' ')}" do
         call(name, params)
@@ -194,6 +206,49 @@ RSpec.describe Portage::Cli::Mcp::Tools do
     end
   end
 
+  describe "watch_price" do
+    it "refuses a missing or unknown action, and params the action doesn't take" do
+      [{}, { action: nil }, { action: "buy" }, { action: "list", watch_id: "w_1" }, { action: "check", offer: "of_1" },
+       { action: "remove" }, { action: "add", offer: "of_1", target: 5, watch_id: "w_1" }].each do |bad|
+        expect(call("watch_price", bad).error?).to be(true), bad.inspect
+      end
+      expect(spawned).to be_empty
+    end
+
+    it "refuses an add that doesn't name one item, a target and its currency" do
+      by_query = { action: "add", query: "mug", target: 5, currency: "USD" }
+      [{ action: "add", offer: "of_1" }, { action: "add", target: 5 }, by_query.except(:currency),
+       by_query.except(:query), by_query.merge(offer: "of_1"), by_query.merge(product_id: "1"),
+       *[0, -1, "5", nil, Float::NAN, 1e12].map { |bad| by_query.merge(target: bad) },
+       *["US", "USDT", "$", "U D", 1, nil].map { |bad| by_query.merge(currency: bad) }].each do |bad|
+        expect(argv_for("watch_price", bad)).to be_nil, bad.inspect
+      end
+    end
+
+    it "says it never buys, that a hit isn't approval, and that nothing checks by itself" do
+      expect(tools.fetch("watch_price")[:description])
+        .to include("never buys, quotes or approves", "not approval to buy", "Nothing checks by itself")
+    end
+
+    # The real Runner and `portage` subprocess, so the flags match the CLI's.
+    it "saves, lists and removes a watch through the real CLI" do
+      Dir.mktmpdir do |home|
+        with_env("HOME" => home, "PORTAGE_ENV_FILE" => File.join(home, ".env")) do
+          tool = Portage::Cli::Mcp::Server.build_tool("watch_price", tools.fetch("watch_price"),
+                                                      Portage::Cli::Mcp::Runner.new)
+          run = ->(**params) { JSON.parse(tool.call(**params).content.first[:text]) }
+          saved = run.call(action: "add", query: "mug", store: "https://s.example", product_id: "1", target: 20.5,
+                           currency: "usd")
+
+          expect(saved).to include("target" => 2050, "currency" => "USD", "store" => "https://s.example")
+          expect(run.call(action: "list")["watches"]).to eq([saved])
+          expect(run.call(action: "remove", watch_id: saved["id"])).to eq(saved)
+          expect(run.call(action: "check")).to eq("hits" => 0, "watches" => [])
+        end
+      end
+    end
+  end
+
   # A port of openclaw-plugin/test/guardrails.test.ts's fuzz, over this
   # server's tools: every param of every tool, swapped for each injection.
   describe "guardrails" do
@@ -213,7 +268,9 @@ RSpec.describe Portage::Cli::Mcp::Tools do
       "reconcile_orders" => { checkout: "co_123" },
       "import_browser_history" => { browser: "chrome", history_days: 30, include_product_pages: false,
                                     max_probes: 5, exclude: ["a.example"], confirm: false },
-      "add_store" => { url: "https://s.example", crawl: false }
+      "add_store" => { url: "https://s.example", crawl: false },
+      "watch_price" => { action: "add", query: "q", store: "https://s.example", product_id: "1", target: 5,
+                         currency: "USD" }
     }
     quote_by_store = { store: "https://s.example", query: "q", product_id: "1", qty: 1 }
     hand_off_by_store = { store: "https://s.example", query: "q", product_id: "1", qty: 1, target: "default" }
@@ -233,7 +290,10 @@ RSpec.describe Portage::Cli::Mcp::Tools do
     variants = { "quote_purchase (store)" => quote_by_store, "hand_off (store)" => hand_off_by_store,
                  "reconcile_orders (order)" => { order_id: "ord_1" },
                  "reconcile_orders (payment)" => { pending_payment: "co_123" },
-                 "pick_offer (compare)" => { compare: "of_1a2b3c" }, "pick_offer (view)" => { view: "of_1a2b3c" } }
+                 "pick_offer (compare)" => { compare: "of_1a2b3c" }, "pick_offer (view)" => { view: "of_1a2b3c" },
+                 "watch_price (offer)" => { action: "add", offer: "of_1a2b3c", target: 5 },
+                 "watch_price (check)" => { action: "check", watch_id: "w_1a2b3c4d" },
+                 "watch_price (remove)" => { action: "remove", watch_id: "w_1a2b3c4d" } }
     # The only flags a tool's own argv may carry among `forbidden`.
     allowed_flags = { "approve_quote" => %w[--via --relayed-yes], "buy_quote" => %w[--yes],
                       "import_browser_history" => %w[--yes], "hand_off" => %w[--handoff-target] }
@@ -245,10 +305,10 @@ RSpec.describe Portage::Cli::Mcp::Tools do
       [[name, base, nil, base], [name, base, nil, {}], *fuzzed, *undeclared]
     end
 
-    it "fuzzes all 15 tools with plenty of accepted and rejected inputs" do
+    it "fuzzes all 16 tools with plenty of accepted and rejected inputs" do
       built = cases.map { |name, _, _, params| argv_for(name, params) }
 
-      expect(cases.map(&:first).uniq.size).to eq(15)
+      expect(cases.map(&:first).uniq.size).to eq(16)
       expect(built.compact.size).to be > 50
       expect(built.count(&:nil?)).to be > 200
     end
@@ -262,7 +322,7 @@ RSpec.describe Portage::Cli::Mcp::Tools do
           where = { name: name, params: params, argv: a }.inspect
           banned = forbidden - (allowed_flags[name] || [])
           expect(a.any? { |e| banned.any? { |f| e == f || e.start_with?("#{f}=") } }).to be(false), where
-          expect(%w[find ask index compare check orders buy pick approve doctor policy payment browser])
+          expect(%w[find ask index compare check orders buy pick approve doctor policy payment browser watch])
             .to include(a.first), where
           expect(a.join(" ")).not_to match(/\A(policy set|payment (enroll|remove|revoke|freeze|set-default)|setup)/),
                                      where
@@ -402,12 +462,12 @@ RSpec.describe Portage::Cli::Mcp::Tools do
   end
 
   describe "metadata" do
-    it "has exactly the Phase 4 tools, and never more than 15" do
+    it "has exactly these tools, and never more than 16" do
       expect(tools.keys).to contain_exactly("find_products", "search_catalogue", "compare_prices", "check_store",
                                             "ask_store", "get_status", "list_orders", "quote_purchase", "pick_offer",
                                             "approve_quote", "buy_quote", "hand_off", "reconcile_orders",
-                                            "import_browser_history", "add_store")
-      expect(tools.size).to be <= 15
+                                            "import_browser_history", "add_store", "watch_price")
+      expect(tools.size).to be <= 16
     end
 
     # [read_only, destructive, idempotent, open_world]
@@ -419,7 +479,8 @@ RSpec.describe Portage::Cli::Mcp::Tools do
       "quote_purchase" => [false, false, false, true], "pick_offer" => [false, false, false, true],
       "approve_quote" => [false, false, true, false], "buy_quote" => [false, true, false, true],
       "hand_off" => [false, false, false, true], "reconcile_orders" => [false, false, true, true],
-      "import_browser_history" => [false, false, false, true], "add_store" => [false, false, false, true]
+      "import_browser_history" => [false, false, false, true], "add_store" => [false, false, false, true],
+      "watch_price" => [false, true, false, true]
     }.each do |name, (read_only, destructive, idempotent, open_world)|
       it "annotates #{name} read_only=#{read_only} destructive=#{destructive} open_world=#{open_world}" do
         annotations = Portage::Cli::Mcp::Server.build_tool(name, tools.fetch(name), runner).annotations_value.to_h

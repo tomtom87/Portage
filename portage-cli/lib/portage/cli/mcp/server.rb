@@ -28,7 +28,9 @@ module Portage
                        "call buy_quote. Use list_orders for their order history (check it before " \
                        "buying so nothing is bought twice), reconcile_orders to track an order's shipping, " \
                        "settle hand-offs they finished and follow up an unconfirmed payment, and " \
-                       "get_status for setup, spending policy and payment methods. To grow " \
+                       "get_status for setup, spending policy and payment methods. When the shopper " \
+                       "would rather wait for a lower price, watch_price saves their target and checks " \
+                       "it when called; a hit is only news, never approval to buy. To grow " \
                        "the local index: add_store adds one store the shopper names, and " \
                        "import_browser_history finds stores in their browser history only when they ask " \
                        "(it reads personal data): show its preview (kept[] only), and set confirm true " \
