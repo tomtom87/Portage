@@ -25,6 +25,8 @@ module Portage
     # process, so a host app passes `--require` to load its own initializer
     # first (Rails: `--require ./config/environment`).
     class Doctor
+      POST_QUANTUM_GROUP = "X25519MLKEM768".freeze
+
       # `level` is "warning" (something to fix; any one makes doctor exit 1)
       # or "info" (a report, e.g. how portage was installed). `details` is
       # structured data for `--json`; `to_h` drops it when there is none.
@@ -82,7 +84,7 @@ module Portage
           handoff_finding, retailer_offer_sources_finding,
           user_agent_finding,
           shipping_finding,
-          proxy_finding,
+          proxy_finding, post_quantum_finding,
           *proxy_doctor_findings,
           *capability_findings
         ].compact
@@ -181,6 +183,21 @@ module Portage
                              "open-ended search terms. Set BRAVE_SEARCH_API_KEY or GOOGLE_CSE_KEY+" \
                              "GOOGLE_CSE_CX for real web search, or list known stores in " \
                              "~/.portage/stores.yml.")
+      end
+
+      # Post-quantum key exchange stops recorded traffic being read by a
+      # future quantum computer. OpenSSL 3.5+ offers it first on every
+      # connection and falls back when a store can't, so there is nothing to
+      # switch on: either this OpenSSL has it or it doesn't.
+      def post_quantum_finding
+        OpenSSL::SSL::SSLContext.new.ecdh_curves = POST_QUANTUM_GROUP
+        Finding.new(check: "post_quantum", level: "info", details: { supported: true },
+                    message: "Connections use post-quantum key exchange (#{POST_QUANTUM_GROUP}) with every store " \
+                             "that supports it.")
+      rescue OpenSSL::SSL::SSLError
+        Finding.new(check: "post_quantum", level: "info", details: { supported: false },
+                    message: "#{OpenSSL::OPENSSL_LIBRARY_VERSION} has no post-quantum key exchange. Connections are " \
+                             "still encrypted as usual. A Ruby built with OpenSSL 3.5 or newer turns it on.")
       end
 
       # `find`/`buy`/OfferSources::ShopifyCatalog need
@@ -338,40 +355,25 @@ module Portage
           "and can report in-stock items as out of stock."
       end
 
-      # Phase 0 of docs/plans/proxy-support.md: every raw Net::HTTP.start call
-      # site in portage-cli/portage-ucp/the adapter gems resolves its proxy
-      # from Ruby stdlib's own `:ENV` default, which — confirmed against a
-      # real local proxy — only ever reads `http_proxy`/`HTTP_PROXY`, for
-      # *both* http and https targets, and never `https_proxy`/`HTTPS_PROXY`.
-      # That's surprising enough (and the failure silent enough — requests
-      # just go direct) that it's worth a doctor check on both sides: report
-      # the effective proxy when one is actually active, and flag the classic
-      # footgun of setting only HTTPS_PROXY and expecting it to do anything
-      # here.
+      # The env proxy Support::Connection and Faraday both use for anything
+      # `--proxy*`/config.json doesn't route: https_proxy for an https://
+      # target, http_proxy for an http:// one, neither covering the other.
+      # Nearly every store is https, so http_proxy alone gets its own hint.
       def proxy_finding
-        http_proxy = ENV["http_proxy"] || ENV.fetch("HTTP_PROXY", nil)
-        return https_only_proxy_finding if !http_proxy && https_env_proxy_set?
+        https = env_proxy("https")
+        http = env_proxy("http")
+        return unless https || http
 
-        return unless http_proxy
-
-        Finding.new(check: "proxy",
-                    message: "Outbound requests proxy through #{redact_proxy_url(http_proxy)} " \
-                             "(from #{ENV['http_proxy'] ? 'http_proxy' : 'HTTP_PROXY'}, used for both http:// " \
-                             "and https:// targets)#{no_proxy_suffix}.")
+        parts = [https || "https:// requests go direct: set https_proxy to proxy them, http_proxy doesn't cover them",
+                 http].compact
+        Finding.new(check: "proxy", message: "#{parts.join('; ')}#{no_proxy_suffix}.")
       end
 
-      def https_only_proxy_finding
-        Finding.new(check: "proxy",
-                    message: "HTTPS_PROXY/https_proxy is set but http_proxy/HTTP_PROXY is not — Ruby's " \
-                             "Net::HTTP only ever reads http_proxy for its :ENV proxy mode (for both http:// " \
-                             "and https:// targets), so every portage-cli/portage-ucp/adapter call site is " \
-                             "proxying nothing right now. Set http_proxy (it covers https:// targets too) if " \
-                             "that traffic should go through a proxy. (portage-ucp-client's own UCP/MCP tool " \
-                             "calls are the one exception — they're Faraday-based and do read https_proxy.)")
-      end
-
-      def https_env_proxy_set?
-        !(ENV["https_proxy"].to_s.empty? && ENV["HTTPS_PROXY"].to_s.empty?)
+      # Lowercase wins and an empty value counts as unset, as in
+      # Support::Connection.
+      def env_proxy(scheme)
+        name = ["#{scheme}_proxy", "#{scheme.upcase}_PROXY"].find { |key| !ENV[key].to_s.empty? }
+        name && "#{scheme}:// requests proxy through #{redact_proxy_url(ENV.fetch(name))} (from #{name})"
       end
 
       def no_proxy_suffix

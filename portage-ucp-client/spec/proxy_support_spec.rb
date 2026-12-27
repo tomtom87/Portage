@@ -19,11 +19,10 @@ require "base64"
 # cross-fallback. So this gem's actual UCP/MCP traffic -- unlike every other
 # gem's raw Net::HTTP call sites -- genuinely does honor HTTPS_PROXY.
 #
-# `Client.fetch_manifest`, by contrast, is a bare `Net::HTTP.get_response`
-# call (not Faraday, and not one of the plan's nine listed sites, but the
-# same family) -- it inherits Net::HTTP's http_proxy-only behavior, so this
-# one gem has two different env-proxy behaviors for two halves of the same
-# discovery call.
+# `Client.fetch_manifest` was a bare `Net::HTTP.get_response`, so it kept
+# Net::HTTP's http_proxy-only behavior and the two halves of one discovery
+# disagreed. It now goes through Support::Connection, like every other
+# request, and both halves read https_proxy for an https store.
 RSpec.describe "Phase 0 env-proxy support (portage-ucp-client)" do
   around do |example|
     previous = %w[http_proxy https_proxy no_proxy HTTP_PROXY HTTPS_PROXY NO_PROXY].to_h { |k| [k, ENV.fetch(k, nil)] }
@@ -105,24 +104,118 @@ RSpec.describe "Phase 0 env-proxy support (portage-ucp-client)" do
     end
   end
 
-  describe "Client.fetch_manifest (plain Net::HTTP.get_response, not Faraday)" do
-    it "routes through http_proxy, not https_proxy (inherits the Net::HTTP gap)" do
-      ENV["https_proxy"] = "http://#{proxy.host}:#{proxy.port}"
-
-      expect { Portage::Ucp::Client.discover("https://shop.example.invalid") }
+  describe "Client.discover's manifest GET (the first request to any store)" do
+    def discover(**)
+      expect { Portage::Ucp::Client.discover("https://shop.example.invalid", **) }
         .to raise_error(Portage::Ucp::Client::DiscoveryError)
+      proxy.last_request(timeout: 1)
+    end
 
+    let(:proxy_url) { "http://#{proxy.host}:#{proxy.port}" }
+    let(:connect) { "CONNECT shop.example.invalid:443 HTTP/1.1" }
+
+    it "goes through https_proxy for an https store" do
+      ENV["https_proxy"] = proxy_url
+
+      expect(discover.request_line).to eq(connect)
+    end
+
+    it "doesn't use http_proxy for an https store, same as the tool calls after it" do
+      ENV["http_proxy"] = proxy_url
+
+      expect(discover).to be_nil
+    end
+
+    it "goes through an explicit proxy:, credentials included, over the env's" do
+      ENV["https_proxy"] = "http://127.0.0.1:9"
+
+      rec = discover(proxy: "http://bob:s3%40cr3t@#{proxy.host}:#{proxy.port}")
+
+      expect(rec.request_line).to eq(connect)
+      expect(Base64.decode64(rec.header("proxy-authorization").sub(/\ABasic /, ""))).to eq("bob:s3@cr3t")
+    end
+
+    it "takes proxy: as Faraday's Hash too" do
+      rec = discover(proxy: { uri: proxy_url, user: "bob", password: "s3@cr3t" })
+
+      expect(Base64.decode64(rec.header("proxy-authorization").sub(/\ABasic /, ""))).to eq("bob:s3@cr3t")
+    end
+
+    it "goes through the process-wide ProxyConfig, which is how portage-cli's --proxy reaches it" do
+      config = Portage::Ucp::Support::ProxyConfig.new(routes: { "default" => { url: proxy_url } })
+      allow(Portage::Ucp::Support::ProxyConfig).to receive(:current).and_return(config)
+
+      expect(discover.request_line).to eq(connect)
+    end
+  end
+
+  describe "ProxyConfig.current on the calls after discovery (portage-cli's --proxy)" do
+    let(:proxy_url) { "http://#{proxy.host}:#{proxy.port}" }
+    let(:rest) { Portage::Ucp::Client::Transports::Rest.new(url: "https://shop.example.invalid/ucp") }
+    let(:meta) { { agent_profile: "https://agent.example/p.json" } }
+
+    def configure(routes, **)
+      config = Portage::Ucp::Support::ProxyConfig.new(routes: routes, **)
+      allow(Portage::Ucp::Support::ProxyConfig).to receive(:current).and_return(config)
+    end
+
+    def proxied?(name, **arguments)
+      expect { rest.call_tool(name: name, arguments: arguments, meta: meta) }.to raise_error(Faraday::Error)
+      !proxy.last_request(timeout: 1).nil?
+    end
+
+    def checkout_proxied? = proxied?("get_checkout", checkout_id: "c1")
+    def payment_proxied? = proxied?("complete_checkout", checkout_id: "c1", payment_token: "tok")
+
+    it "sends store calls through it" do
+      configure({ "default" => { url: proxy_url } })
+
+      expect(checkout_proxied?).to be(true)
+    end
+
+    it "sends the MCP transport through it" do
+      configure({ "default" => { url: proxy_url } })
+
+      expect { Portage::Ucp::Client::Transports::Http.new(url: "https://shop.example.invalid/mcp") }
+        .to raise_error(StandardError)
+      expect(proxy.last_request.request_line).to eq("CONNECT shop.example.invalid:443 HTTP/1.1")
+    end
+
+    it "keeps a payment off the default and env proxies when its route is direct" do
+      ENV["https_proxy"] = proxy_url
+      configure({ "default" => { url: proxy_url }, "payment" => :direct })
+
+      expect(payment_proxied?).to be(false)
+    end
+
+    it "sends a payment through a proxy named for it" do
+      configure({ "payment" => { url: proxy_url } })
+
+      expect(payment_proxied?).to be(true)
+    end
+
+    it "goes direct, past the env proxy, for a direct default or a no_proxy host" do
+      ENV["https_proxy"] = proxy_url
+      configure({ "default" => :direct })
+      expect(checkout_proxied?).to be(false)
+      configure({}, no_proxy: ["shop.example.invalid"])
+      expect(checkout_proxied?).to be(false)
+    end
+
+    it "keeps the env proxy when nothing is configured" do
+      ENV["https_proxy"] = proxy_url
+
+      expect(checkout_proxied?).to be(true)
+    end
+
+    it "refuses a chain instead of quietly going direct" do
+      configure({ "default" => [{ url: proxy_url }, { url: proxy_url }] })
+
+      expect { rest.call_tool(name: "get_checkout", arguments: { checkout_id: "c1" }, meta: meta) }
+        .to raise_error(Portage::Ucp::Client::UnsupportedProxyError, /--proxy-route store=direct/)
       expect(proxy.last_request(timeout: 1)).to be_nil
-
-      ENV.delete("https_proxy")
-      ENV["http_proxy"] = "http://#{proxy.host}:#{proxy.port}"
-
-      expect { Portage::Ucp::Client.discover("https://shop.example.invalid") }
-        .to raise_error(Portage::Ucp::Client::DiscoveryError)
-
-      rec = proxy.last_request
-      expect(rec).not_to be_nil
-      expect(rec.request_line).to eq("CONNECT shop.example.invalid:443 HTTP/1.1")
+      expect { Portage::Ucp::Client::Transports::Http.new(url: "https://shop.example.invalid/mcp") }
+        .to raise_error(Portage::Ucp::Client::UnsupportedProxyError)
     end
   end
 end

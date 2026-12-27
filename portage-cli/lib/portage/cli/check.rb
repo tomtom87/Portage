@@ -5,6 +5,7 @@ require_relative "handoff_host"
 require_relative "check_next_step"
 require_relative "webmcp"
 require_relative "browser_profile"
+require_relative "secure_url"
 
 module Portage
   module Cli
@@ -43,8 +44,7 @@ module Portage
       # @param handoff_only [HandoffOnly]
       # @param checker [#call] url -> Portage::Ucp::Check report (injectable).
       def initialize(url, webmcp_bridge: nil, handoff_only: HandoffOnly.new, checker: Portage::Ucp::Check.method(:call))
-        raw = url.to_s.strip
-        @uri = URI.parse(raw =~ %r{\Ahttps?://}i ? raw : "https://#{raw}")
+        @uri = SecureUrl.parse(url)
         @webmcp_bridge = webmcp_bridge
         @handoff_only = handoff_only
         @checker = checker

@@ -128,6 +128,9 @@ module Portage
 
       warn USAGE
       1
+    rescue Portage::Ucp::Client::UnsupportedProxyError => e
+      warn "portage: #{e.message}"
+      1
     end
 
     # `portage mcp` (docs/plans/buyer-mcp-server.md): the buyer MCP server
@@ -642,8 +645,7 @@ module Portage
     # URI CDP's own `/json/new` or Runtime.evaluate's `window.location`
     # comparisons can parse a host out of otherwise.
     def self.absolute_url(url)
-      raw = url.to_s.strip
-      raw =~ %r{\Ahttps?://}i ? raw : "https://#{raw}"
+      SecureUrl.parse(url).to_s
     end
 
     # An existing tab already on this store's host, so a shopper who's

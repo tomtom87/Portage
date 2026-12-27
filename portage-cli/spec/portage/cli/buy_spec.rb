@@ -28,6 +28,35 @@ RSpec.describe Portage::Cli::Buy do
       "totals" => [{ "type" => "total", "amount" => 2400 }] }
   end
 
+  it "stops, with no hand-off, when the server can't prove it's the store" do
+    stub_request(:get, "https://shop.example/.well-known/ucp")
+      .to_raise(OpenSSL::SSL::SSLError.new("SSL_connect: certificate verify failed (hostname mismatch)"))
+
+    report = described_class.new(url: "http://shop.example", query: "cold", yes: true).call
+
+    expect(report).to include(outcome: "untrusted_connection", checkout: false, browse: false, checkout_url: nil)
+    expect(report[:message]).to include("couldn't prove it is shop.example")
+    expect(report).not_to have_key(:handoff)
+  end
+
+  it "stops when the store takes checkouts over plain http, and never hands over an http link" do
+    manifest = { ucp: { services: { "dev.ucp.shopping" => [{ transport: "mcp", endpoint: "http://pay.example/m" }] } } }
+    stub_request(:get, "https://shop.example/.well-known/ucp").to_return(body: manifest.to_json)
+    buy = described_class.new(url: "shop.example", query: "cold", yes: true)
+
+    expect(buy.call).to include(outcome: "untrusted_connection", message: /plain http/)
+    expect(buy.send(:checkout_url_of, { "continue_url" => "http://pay.example/c/1" })).to eq("https://pay.example/c/1")
+  end
+
+  it "stops the same way when only the store's checkout server fails its certificate" do
+    manifest = { ucp: { services: { "dev.ucp.shopping" => [{ transport: "mcp", endpoint: "https://pay.example/m" }] } } }
+    stub_request(:get, "https://shop.example/.well-known/ucp").to_return(body: manifest.to_json)
+    stub_request(:post, "https://pay.example/m").to_raise(OpenSSL::SSL::SSLError.new("certificate verify failed"))
+
+    expect(described_class.new(url: "shop.example", query: "cold", yes: true).call)
+      .to include(outcome: "untrusted_connection", checkout: false)
+  end
+
   def fake_session(advertises_checkout:, checkout: nil, completed: nil)
     instance_double(
       Portage::Ucp::Client::Session,

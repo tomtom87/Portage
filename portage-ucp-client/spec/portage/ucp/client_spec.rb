@@ -87,6 +87,31 @@ RSpec.describe Portage::Ucp::Client do
       expect(session.capabilities).to eq(["dev.ucp.shopping.catalog"])
     end
 
+    it "allows http to a machine name, not to an address without dots" do
+      exposed = %w[http://134744072/ http://[2606:4700:4700::1111]/ http://web/ http://[::1]/ http://127.0.0.1/]
+      expect(exposed.map { |url| Portage::Ucp::Client::PlainHttp.exposed?(URI(url)) })
+        .to eq([true, true, false, false, false])
+    end
+
+    it "raises EndpointError, with the cause, when only the checkout endpoint fails" do
+      ["https://pay.example/mcp", "ht tp://x"].each do |endpoint|
+        manifest = { services: [{ transport: "mcp", endpoint: endpoint }], capabilities: [] }
+        stub_request(:get, "https://shop.example/.well-known/ucp").to_return(status: 200, body: manifest.to_json)
+        stub_request(:post, "https://pay.example/mcp").to_raise(OpenSSL::SSL::SSLError.new("certificate verify failed"))
+
+        expect { described_class.discover("https://shop.example") }
+          .to raise_error(Portage::Ucp::Client::EndpointError) { |e| expect(e.cause).not_to be_nil }
+      end
+    end
+
+    it "asks an http store over https, and refuses an http checkout endpoint" do
+      manifest = { services: [{ transport: "mcp", endpoint: "http://pay.example/mcp" }] }.to_json
+      stub_request(:get, "https://shop.example/.well-known/ucp").to_return(status: 200, body: manifest)
+
+      expect { described_class.discover("http://shop.example") }
+        .to raise_error(Portage::Ucp::Client::InsecureEndpointError, /pay\.example/)
+    end
+
     let(:mcp_manifest) { { services: [{ transport: "mcp", endpoint: "https://shop.example/mcp" }] }.to_json }
 
     it "identifies itself as Portage on the manifest GET" do

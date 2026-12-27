@@ -1,6 +1,7 @@
 require "net/http"
 require "uri"
 require "portage/ucp/support/connection"
+require_relative "secure_url"
 require_relative "user_agent"
 
 module Portage
@@ -29,7 +30,7 @@ module Portage
 
         case response
         when Net::HTTPRedirection
-          call(URI.join(uri, response["location"]), limit: limit - 1, route: route)
+          call(SecureUrl.upgrade(URI.join(uri, response["location"])), limit: limit - 1, route: route)
         when Net::HTTPSuccess
           [response.body, response.to_hash]
         else

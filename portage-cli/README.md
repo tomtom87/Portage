@@ -251,6 +251,9 @@ never contacts a hand-off-only host. WebMCP is read only from a tab your Portage
 browser profile already has open on the store; it never launches a browser.
 Takes the `--proxy*` flags.
 
+Store addresses are always `https`, except on your own machine or private network.
+If a store's certificate doesn't check out, as with a poisoned DNS record on public
+Wi-Fi, `buy` stops with `untrusted_connection` and opens nothing.
 ### Ask
 
 `portage ask <url> "question" [--product-id ID ...] [--conversation ID] [--json]`

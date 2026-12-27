@@ -46,8 +46,7 @@ A route nothing above configures falls back to the standard variables. How
 - **Per scheme.** `https_proxy`/`HTTPS_PROXY` for an `https://` target,
   `http_proxy`/`HTTP_PROXY` for an `http://` one. Ruby's own
   `Net::HTTP.start(..., p_addr: :ENV)` default reads only `http_proxy`, for any
-  scheme; Portage doesn't rely on it, except in the one gap listed under
-  [Known gaps](#known-gaps).
+  scheme; Portage doesn't rely on it.
 - **Lowercase wins** when both spellings are set.
 - **Credentials in the URL work.** `http://user:pass@proxy.internal:3128` reaches
   the proxy as `Proxy-Authorization: Basic …`.
@@ -295,24 +294,10 @@ cleared once it finishes — nothing leaks between requests or fibers, and a
 single-threaded fiber-scheduled server (Falcon, the `mcp` gem's async transport)
 serving several concurrent requests on one thread never mixes them up.
 
-## Known gaps
+## Calls to UCP stores
 
-Two outbound call sites in `portage-ucp-client` don't go through
-`Support::Connection`/`ProxyConfig` yet, so none of the CLI flags/config.json/routes
-above reach them:
-
-- **`Client.discover`'s Faraday `proxy:` option** is a raw pass-through to
-  `Faraday::Connection#proxy=` (a bare URL string, Hash, or URI) — Faraday resolves
-  it (or its own env-proxy defaults) independently of `ProxyConfig`, so a
-  `--proxy`/`routes.store` set for `portage buy` doesn't automatically apply to a
-  raw `Portage::Ucp::Client.discover`/`.connect` call made directly against this
-  gem.
-- **`Client.fetch_manifest`** — the manifest GET `Client.discover` makes before it
-  ever reaches Faraday — is still a bare `Net::HTTP.get_response`, so it inherits
-  Ruby stdlib's `http_proxy`-only env-proxy quirk (see
-  [Plain proxy environment variables](#plain-proxy-environment-variables)) rather than picking up `ProxyConfig` or even
-  correctly reading `HTTPS_PROXY` for an `https://` manifest URL.
-
-Both are pre-existing gaps in `portage-ucp-client`'s own transport, not something
-Phases 1–3 introduced or fixed — call it out if you're relying on this gem directly
-rather than through `portage-cli`.
+Cart, checkout and payment calls (`portage-ucp-client`) follow the same settings,
+with payment on the `payment` route. They can use one plain forward proxy. A chain,
+a gateway or proxy headers stop with an error instead of going direct; use a single
+proxy, or `--proxy-route store=direct`. An explicit `proxy:` given to
+`Portage::Ucp::Client.discover` or `.connect` wins over all of this.
