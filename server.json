@@ -12,7 +12,7 @@
   "packages": [
     {
       "registryType": "oci",
-      "identifier": "ghcr.io/tomtom87/portage-mcp:0.21.0",
+      "identifier": "ghcr.io/tomtom87/portage-mcp:0.22.0",
       "transport": { "type": "stdio" },
       "runtimeArguments": [
         {
