@@ -6,6 +6,8 @@ pre-1.0, so APIs may still shift between minor versions.
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-27
+
 - Fixed: checkout autofill read a price in a three-decimal currency (BHD,
   IQD, JOD, KWD, LYD, OMR, TND) as thousands, so "KWD 1.250" was 1250 and
   it could pick a dearer shipping rate at "KWD 2". It now reads 1.250.
