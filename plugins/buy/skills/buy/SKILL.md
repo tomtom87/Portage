@@ -208,7 +208,9 @@ If the user only wants to know a price, where to get something, whether it's in 
 **Step 7: track the order.**
 - `portage orders reconcile [--checkout ID] --json` checks hand-offs the user finished in the browser.
 - `portage buy ... --wait` blocks until a hand-off completes or times out.
-- Report the order and shipping status back to the user.
+- `portage orders status ORDER_ID --json` asks the store where an order is (needs `portage-cli` `0.21.0`). The `order_id` is in the `purchased` report and in `portage orders list --json`. On `order_status`, tell the user each line's `status`, any `shipments[]` (carrier, `tracking_number`, `tracking_url`) and any `adjustments[]` (refunds, returns), as the store's own statement. `store_refused` is common: give them `permalink_url` to look for themselves. Never guess a delivery date.
+- After `payment_pending`, `portage orders status --checkout CHECKOUT_ID --json` (same version) asks whether the payment went through. It never pays. `purchased` means bought, and `payment_failed` means nothing was. On anything else it may still be charged, so don't buy again.
+- If `portage --help` doesn't list `orders status`, say you can't look up shipping, and point the user to the store's confirmation email.
 
 ### Reorders and restock lists
 

@@ -1,6 +1,6 @@
 ---
 name: shop-research
-description: Research products and stores for the user through the `portage` CLI without buying anything. Looks up what something costs, where to get it, whether it's in stock, what Portage knows about a store (whether it can be bought from automatically, what it supports, the business details and policy links it publishes, when the local index last saw it), and what the user ordered through Portage. It is read-only. It searches, checks stores and reads order history, and never creates a cart, a checkout or a payment. Use when the user asks how much something is, where they can get it, whether it's in stock, what a store is like, whether a store ships to them or what its returns policy is, or what they ordered through Portage. It reports what the store itself publishes and never vouches for a store. When the user wants to buy, order or reorder, switch to the `buy` skill.
+description: Research products and stores for the user through the `portage` CLI without buying anything. Looks up what something costs, where to get it, whether it's in stock, what Portage knows about a store (whether it can be bought from automatically, what it supports, the business details and policy links it publishes, when the local index last saw it), and what the user ordered through Portage. It is read-only. It searches, checks stores and reads order history, and never creates a cart, a checkout or a payment. Use when the user asks how much something is, where they can get it, whether it's in stock, what a store is like, whether a store ships to them or what its returns policy is, what they ordered through Portage and where it is, or to be told when a price drops. It reports what the store itself publishes and never vouches for a store. When the user wants to buy, order or reorder, switch to the `buy` skill.
 version: 0.14.1
 metadata:
   openclaw:
@@ -84,9 +84,11 @@ Only these. Each one reads, or saves only Portage's own local search history:
 | An open question at a store (pricing tiers, lead times, minimum orders), where `check` shows `ask: available` | `portage ask URL "<question>" [--product-id ID ...] [--conversation ID] --json` |
 | Show me that product | `portage pick --view REF --json` (opens the page, nothing else) |
 | What did I order or search for through Portage? | `portage history --json` |
+| Which orders have an `order_id` to ask about? | `portage orders list [--query "<item, store or order id>"] --json` (local records only) |
+| Where is my order? | `portage orders status ORDER_ID --json` (needs `portage-cli` `0.21.0`) |
 | Is Portage set up? | `portage doctor --json` |
 
-**Never run** `portage buy` (with or without `--dry-run`, which creates a real checkout at the store), `approve`, `pick --choose`, `pick --compare`, `payment`, `policy set`, `setup`, `browser import`, `index build`, `index refresh`, `index add`, `index remove`, `history clear` or `orders reconcile` (it settles order records and can send notifications). If the user asks for one of those, it belongs to the `buy` skill or to the user: say so.
+**Never run** `portage buy` (with or without `--dry-run`, which creates a real checkout at the store), `approve`, `pick --choose`, `pick --compare`, `payment`, `policy set`, `setup`, `browser import`, `index build`, `index refresh`, `index add`, `index remove`, `history clear` `orders reconcile` (it settles order records and can send notifications) or `orders status --checkout` (it can change what counts against the spending caps). If the user asks for one of those, it belongs to the `buy` skill or to the user: say so.
 
 ## 2. Answering
 
@@ -139,6 +141,19 @@ Only these. Each one reads, or saves only Portage's own local search history:
 - `portage check` makes plain GET requests. Don't run it on a hand-off-only host (section 3); it skips them anyway.
 
 **What did I order?** Run `portage history --json`. `purchases[]` holds every buy that created a checkout, with its `outcome`. Only `purchased` means the order was placed. A hand-off outcome means Portage built the checkout and the user finished it (or didn't) in their browser. `searches[]` holds past searches, and buys that never got as far as a checkout. To check whether a hand-off was completed, the user can ask for it to be tracked: that's the `buy` skill's job.
+
+**Where is my order?** Get the `order_id` from `portage orders list --json`, then run `portage orders status ORDER_ID --json`. On `order_status`, give each line's `status`, any `shipments[]` (carrier, `tracking_number`, `tracking_url`) and any `adjustments[]` (refunds, returns), with `asked_at`, as the store's own statement. `store_refused` is common, because many stores want the user signed in: give them `permalink_url`. If `portage --help` doesn't list `orders status`, or the order has no `order_id`, point them to the store's confirmation email.
+
+**Watch a price.** When the user wants to hear about a price drop, agree on the item, the store (or an open search) and a target price with its currency. Then set up a task on your host's own scheduler. If your host has none, say so, and offer to check whenever they ask.
+
+- Portage stores nothing about a watch. Put everything in the scheduled task's own text: the item, its `product_id` and size, the store URL, the target and currency, and these rules.
+- Once a day is enough. Never every few minutes: each run is a live request to the store.
+- Each run: `portage find --store URL --query "<product title>" --json`, or `portage find --query "<item>" --json` for an open search. For one item, match its `product_id`. `amount` is in minor units and is the cheapest variant's price, so for one size read that variant's own price in `product.variants[]`.
+- Compare only in the target's currency. If the store answers in another one, say so and don't convert.
+- `--max-price` suits an open search. Leave it off when watching one item, or "too dear" looks the same as "gone".
+- At or below the target, tell the user the item, store, price, link and time, and that shipping and tax aren't included. Then stop the watch, unless they asked to keep it.
+- If the item isn't in the results, or the store didn't answer (`stores` is empty), that isn't a price drop. Don't say it's sold out or swap in another product. Try again at the next run, and tell the user after three misses in a row.
+- **A watch never buys, quotes or approves.** A hit is only a message. If the user then wants it, start again with the `buy` skill: agreeing to a target price isn't approval to buy.
 
 ## 3. Hand-off-only retailers: never fetch, scrape or drive
 
