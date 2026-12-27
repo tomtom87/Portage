@@ -151,7 +151,7 @@ const outcomeProps = {
   ...common,
   outcome: str("Branch on this, never on message."),
   status: str(),
-  quote_id: str("qt_..., pins store, product, quantity and total."),
+  quote_id: str("qt_..., pins store, exact item, quantity and total."),
   search_id: str(),
   offer_ref: str(),
   needs_approval: bool(),
@@ -159,6 +159,8 @@ const outcomeProps = {
   checkout_mismatch: bool(),
   check_held: bool(),
   store_signals: storeSignals(),
+  /** On a dry run: what the store was asked for (item_id, title, quantity). The quote pins this item_id. */
+  requested: objs(),
   checkout: bool(),
   browse: bool(),
   checkout_url: str("Give this to the user."),
