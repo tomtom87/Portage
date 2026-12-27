@@ -1,5 +1,5 @@
 require_relative "find"
-require_relative "handoff_only"
+require_relative "handoff_host"
 
 module Portage
   module Cli
@@ -55,7 +55,7 @@ module Portage
         uri = parse_http(@origin_url)
         return report(message: "Not a store URL: #{@origin_url.inspect}") unless uri
         return report(message: "#{uri.host} is hand-off only — #{HandoffOnly::LEGAL_NOTICE}") \
-          if @handoff_only.host?(uri.host)
+          if handoff_only?(uri.host)
 
         origin = OfferSources.origin_of(uri.to_s)
         session = discover(origin)

@@ -491,8 +491,10 @@ decides where that link goes:
 An unrecognized value is a usage error (`invalid_option` under `--json`),
 checked before the buy starts.
 
-Amazon (every marketplace TLD), walmart.com, ebay.com and bestbuy.com
-(unconditionally — no adapter, no UCP for any of them to opt back into), and
+Amazon (every marketplace TLD), Walmart, eBay, Best Buy and the resale sites
+Craigslist, Facebook, Depop, Vinted, Mercari, Poshmark, Grailed, Discogs and
+Reverb (unconditionally — no adapter, no UCP for any of them to opt back into),
+Etsy unless you've set your own shop's seller credentials, and
 any host in `~/.portage/config.json`'s `"handoff_only_hosts"` are **Tier C,
 hand-off only**: `portage buy` never sends that host a request at all — no
 UCP probe, no page fetch, no cart — it opens the page (or a cart-add/search
@@ -648,7 +650,7 @@ setup`, below):
 
 With none set, `find` behaves exactly as it did before these existed. Every
 offer from any of these five still ends in hand-off — none of them has a
-checkout `portage buy` can drive, so walmart.com/ebay.com/bestbuy.com are
+checkout `portage buy` can drive, so Walmart, eBay and Best Buy are
 hand-off only unconditionally and Amazon/Etsy follow the rules in "Hand-off
 targets and hand-off-only hosts" above (Etsy only when *your own* seller
 credentials aren't already configured for `portage-ucp-etsy`). `portage

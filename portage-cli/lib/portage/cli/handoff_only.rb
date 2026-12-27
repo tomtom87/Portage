@@ -3,16 +3,11 @@ require_relative "config"
 
 module Portage
   module Cli
-    # Tier C (docs/plans/buy-skill-and-local-browser.md Phase 5): the single
-    # place that decides whether a host is hand-off only — Amazon (every
+    # Tier C (docs/plans/buy-skill-and-local-browser.md Phase 5): the user's
+    # own part of whether a host is hand-off only (HandoffHost.restricted? is
+    # the whole answer, and what callers ask) — Amazon (every
     # marketplace) by default, plus whatever the user adds or removes in
-    # ~/.portage/config.json's "handoff_only_hosts". `Buy#call`, `Find`,
-    # `Index::Builder` and `BrowserImport::Importer` all read this list
-    # (Importer already had an injectable `handoff_only_hosts:` seam for it)
-    # rather than each hard-coding or re-deriving their own — the one
-    # invariant every caller depends on is "never probed, never fetched,
-    # never automated", and that only holds if there's exactly one place
-    # deciding host membership.
+    # ~/.portage/config.json's "handoff_only_hosts".
     #
     # Absent key: the shipped default list. Present key (even an empty
     # array): the user's list *is* the list — they can drop Amazon entirely
@@ -32,7 +27,9 @@ module Portage
       # decision 5): what the site's terms say, plus the as-is/no-warranty
       # line. Reused verbatim by Buy's `handoff_only` report, `doctor`,
       # `portage setup`'s wizard, and the `buy` skill's own reference doc.
-      LEGAL_NOTICE = "This retailer's terms restrict automated purchasing agents, so Portage opens the page " \
+      # "or may" because the list also holds resale sites whose terms nobody
+      # here has read, and hosts the user added.
+      LEGAL_NOTICE = "This site's terms restrict automated purchasing agents, or may, so Portage opens the page " \
                      "and you complete the purchase. Portage is open-source software provided as-is, " \
                      "without warranty.".freeze
 

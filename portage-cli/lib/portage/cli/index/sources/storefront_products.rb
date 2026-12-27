@@ -3,7 +3,7 @@ require "uri"
 
 require_relative "../../user_agent"
 require_relative "../../classifier"
-require_relative "../../handoff_only"
+require_relative "../../handoff_host"
 require_relative "../store"
 require_relative "storefront_products/mapper"
 require_relative "storefront_products/robots"
@@ -126,7 +126,7 @@ module Portage
           end
 
           def handoff_only?(origin)
-            @handoff_only.host?(URI.parse(origin.to_s).host)
+            HandoffHost.restricted?(URI.parse(origin.to_s).host, handoff_only: @handoff_only)
           rescue URI::InvalidURIError
             true
           end

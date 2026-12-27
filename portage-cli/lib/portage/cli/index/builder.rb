@@ -4,7 +4,7 @@ require "portage/ucp/client"
 require_relative "../user_agent"
 require_relative "../classifier"
 require_relative "../probe_cache"
-require_relative "../handoff_only"
+require_relative "../handoff_host"
 require_relative "../offer_sources"
 require_relative "store"
 require_relative "product_store"
@@ -179,7 +179,7 @@ module Portage
                                  last_verified: @now.to_i, handoff_only: true)
         end
 
-        def handoff_only_origin?(origin) = @handoff_only.host?(host_of(origin))
+        def handoff_only_origin?(origin) = HandoffHost.restricted?(host_of(origin), handoff_only: @handoff_only)
 
         def host_of(origin)
           URI.parse(origin).host

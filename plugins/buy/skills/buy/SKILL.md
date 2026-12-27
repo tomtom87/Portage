@@ -230,6 +230,7 @@ Amazon (every country's site) is hand-off only by default, and so is any host th
 - Give the user the product page or cart link and let them buy it themselves.
 - Don't fetch, scrape or drive the site with any browser tool.
 - Say why, and include the disclaimer: Portage is open source, offered as-is without warranty, and use on any site is the user's responsibility. See [handoff-only.md](handoff-only.md).
+- Resale sites (Craigslist, Facebook, Depop, Vinted, Mercari, Poshmark, Grailed, Discogs, Reverb) are link-only: never buy, bid or message a seller there. Pass on any safety line in `message`.
 - Walmart, eBay, Target, Best Buy and Etsy serve no public UCP today. Offers from them also end in hand-off — including any that came from an official retailer API the user opted into (see setup, above): `checkout_url` there is the exact product page, but it's still never automated.
 
 ## 5. Hard rules, no exceptions

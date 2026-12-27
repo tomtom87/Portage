@@ -118,13 +118,14 @@ RSpec.describe Portage::Cli::BrowserImport::Importer do
       expect(plan).to include(already_indexed: 1, known: 1)
     end
 
-    it "keeps a hand-off-only host without ever probing it (the Phase 5 seam; empty by default)" do
+    it "keeps a hand-off-only host without ever probing it (the user's own list)" do
       rows = [row("https://www.bigmarket.example/dp/123", visits: 3)]
 
       expect(importer(rows).plan(options)[:kept]).to eq([])
       probed.clear
 
-      plan = importer(rows, handoff_only_hosts: ["bigmarket.example"]).plan(options)
+      Portage::Cli::Config.load.set("handoff_only_hosts", ["bigmarket.example"])
+      plan = importer(rows).plan(options)
 
       expect(probed).to eq([])
       expect(plan[:kept].first).to include(domain: "bigmarket.example", verdict: "handoff_only", handoff_only: true)

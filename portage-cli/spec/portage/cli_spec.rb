@@ -1132,14 +1132,6 @@ RSpec.describe Portage::Cli do
       JSON.parse(output)
     end
 
-    it "wires the real HandoffOnly list into Importer's handoff_only_hosts: seam" do
-      Portage::Cli::Config.load.set("handoff_only_hosts", ["shop.example"])
-
-      capture_stdout { described_class.run(%w[browser import --dry-run]) }
-
-      expect(Portage::Cli::BrowserImport::Importer).to have_received(:new).with(handoff_only_hosts: ["shop.example"])
-    end
-
     it "never saves on --dry-run" do
       result = run_json("--dry-run", "--yes")
 

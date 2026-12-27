@@ -247,7 +247,7 @@ Only `purchased` means the order was placed.
 | `total_unknown` | The store gave no total for the checkout, so nothing was paid. Only without a quote or a spend cap: those stop it first, as `quote_changed` or `policy_blocked`. | yes |
 | `low_confidence` | The confidence gate held it. On a WebMCP hand-off (a preset that opens checkout through its own tool, or a page whose tools build a checkout), the hold comes before that hand-off and before autofill, and `checkout_url` is the store's `/cart` page. | yes |
 | `check_held` | One of your own [`checks`](#checks) held it. `decisions.checks` says which and why. On a WebMCP hand-off, `checkout_url` is the store's `/cart` page, as for `low_confidence`. | yes |
-| `handoff_only` | Hand-off-only retailer (Amazon by default, plus Walmart, eBay, Best Buy, Etsy for buyers). No automation was attempted. | yes (built, never fetched) |
+| `handoff_only` | Hand-off-only retailer (Amazon by default, plus Walmart, eBay, Best Buy, Etsy for buyers, and resale sites such as Craigslist, Facebook, Depop, Vinted and Discogs). No automation was attempted. | yes (built, never fetched) |
 | `store_refused` | The store refused a cart or checkout call (for example sold out). | when the store gave one |
 | `browse_only` | Catalog only, no UCP checkout. | when an adapter gives a link |
 | `no_match` | Nothing matched the query, `--max-price`, or `--product-id`. | no |

@@ -31,7 +31,7 @@ Portage builds what it can, then opens the checkout for you to pay.
 |---|---|---|
 | A | Opens the checkout in your own browser. You pay. | On |
 | B | A separate Portage browser profile builds the cart, then stops at payment. You pay. | Off (opt in) |
-| C | Hand-off only. Portage opens the page and you buy it yourself. No requests to the site, no scraping, no automation of any kind. | Every Amazon site, plus walmart.com, ebay.com, bestbuy.com and any host you add |
+| C | Hand-off only. Portage opens the page and you buy it yourself. No requests to the site, no scraping, no automation of any kind. | Every Amazon site, plus Walmart, eBay, Best Buy, resale sites (Craigslist, Facebook, Depop, Vinted, Mercari, Poshmark, Grailed, Discogs, Reverb) and any host you add |
 
 Hard rules, in every tier: card data never passes through Portage; nothing is bought
 without your explicit yes; Portage never reads your browser's password, cookie or

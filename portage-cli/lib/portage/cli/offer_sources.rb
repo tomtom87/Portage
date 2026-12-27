@@ -35,19 +35,34 @@ module Portage
 
       # Every retailer offer source below ends in hand-off — none of them
       # is native UCP, none has a checkout Buy can drive, and walmart.com/
-      # ebay.com/bestbuy.com have no adapter this gem ships at all. Buy#
-      # handoff_only? checks this alongside HandoffOnly's own (user-
-      # editable, Amazon-only) list so a `portage buy` against one of
-      # these offers' `store` never fetches the page first — that would
-      # just be scraping. Not user-editable, unlike HandoffOnly's list:
+      # eBay/bestbuy.com have no adapter this gem ships at all.
+      # HandoffHost.restricted? checks this alongside HandoffOnly's own
+      # (user-editable, Amazon-only) list so no command ever fetches one of
+      # these sites — that would just be scraping. Not user-editable, unlike HandoffOnly's list:
       # this isn't a policy choice, it's a direct consequence of shipping
       # a source with zero purchase automation. etsy.com is deliberately
       # left out of this list — portage-ucp-etsy is a *seller*-side
-      # adapter, so Buy decides that one itself (see Buy#etsy_buyer_host?)
-      # rather than this module overriding a shop owner's own store.
-      RETAIL_HANDOFF_HOSTS = %w[walmart.com ebay.com bestbuy.com].freeze
+      # adapter, so HandoffHost decides that one itself rather than this
+      # module overriding a shop owner's own store.
+      RETAIL_HANDOFF_HOSTS = %w[
+        walmart.com bestbuy.com
+        ebay.com ebay.co.uk ebay.de ebay.fr ebay.it ebay.es ebay.at ebay.ch ebay.ie ebay.nl ebay.be ebay.pl
+        ebay.ca ebay.com.au ebay.com.hk ebay.com.sg ebay.com.my ebay.ph
+      ].freeze
 
-      def self.retail_handoff_host?(host) = HandoffOnly.matches_any?(host, RETAIL_HANDOFF_HOSTS)
+      # Resale marketplaces, where one person buys from another. Same rule:
+      # a link, never a request. Vinted's list is its 27 country sites
+      # (checked 2026-12-27).
+      RESALE_HANDOFF_HOSTS = %w[
+        craigslist.org facebook.com depop.com mercari.com poshmark.com grailed.com discogs.com reverb.com
+        vinted.com vinted.co.uk vinted.fr vinted.de vinted.at vinted.be vinted.nl vinted.lu vinted.ie vinted.es
+        vinted.pt vinted.it vinted.gr vinted.hr vinted.si vinted.pl vinted.cz vinted.sk vinted.hu vinted.ro
+        vinted.lt vinted.lv vinted.ee vinted.dk vinted.se vinted.fi vinted.com.au
+      ].freeze
+
+      def self.retail_handoff_host?(host)
+        HandoffOnly.matches_any?(host, RETAIL_HANDOFF_HOSTS + RESALE_HANDOFF_HOSTS)
+      end
 
       # Adds the UCP Product wire hash to an offer as `product` (docs/plans/
       # local-catalogue.md Phase 3), as the store served it, with `media`

@@ -85,7 +85,7 @@ module Portage
         { url: @uri.to_s, native_ucp: nil, platform: nil, recommended_gem: nil, handoff_only: true, adapter: nil,
           webmcp: webmcp_skipped("#{@uri.host} is hand-off only, so it isn't probed"),
           verdict: "handoff",
-          next_step: "#{@uri.host} restricts automated purchasing agents. Portage opens the page and you buy." }
+          next_step: HandoffHost.message(@uri.host) }
       end
 
       # --- adapter ---

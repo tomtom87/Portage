@@ -8,7 +8,7 @@ require_relative "agent_profile_url"
 require_relative "adapter_session"
 require_relative "handoff_spend_mode"
 require_relative "reconcile_notifier"
-require_relative "handoff_only"
+require_relative "handoff_host"
 require_relative "final_total"
 require_relative "handoff_reconciler/wire_adapters"
 
@@ -234,7 +234,7 @@ module Portage
         # again from a saved record, so it's guarded here too rather than
         # trusted to stay that way.
         raise ReconnectError, "#{uri.host} is hand-off only — never reconciled automatically" \
-          if @handoff_only.host?(uri.host)
+          if HandoffHost.restricted?(uri.host, handoff_only: @handoff_only)
 
         native_session(uri) || AdapterSession.call(uri) ||
           raise(ReconnectError, "no automated path back into #{store_url}")

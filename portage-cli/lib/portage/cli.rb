@@ -458,7 +458,7 @@ module Portage
 
       parsed[:offer_ref] = offer[:offer_ref]
       parsed[:page] = { title: offer[:title], url: offer[:url] }
-      execute_buy(parsed, offer[:store], product_id: offer[:product_id])
+      execute_buy(parsed, offer_target(offer[:store], offer[:url]), product_id: offer[:product_id])
     end
 
     # `--offer REF`: the store, product and query come from the saved
@@ -474,7 +474,14 @@ module Portage
       parsed[:offer_ref] = parsed[:offer]
       parsed[:page] = { title: offer["title"], url: offer["url"] }
       parsed[:buy][:query] = offer["query"].to_s
-      execute_buy(parsed, offer["store"], product_id: offer["product_id"])
+      execute_buy(parsed, offer_target(offer["store"], offer["url"]), product_id: offer["product_id"])
+    end
+
+    # A hand-off-only site is never searched, so the person needs the listing
+    # itself: the store alone is only a homepage.
+    def self.offer_target(store, url)
+      origin = OfferSources.origin_of(url)
+      origin && HandoffHost.restricted?(URI.parse(origin).host) ? url : store
     end
 
     # `--quote QUOTE_ID`: buys what a `--dry-run` showed. Buy is handed the
@@ -1675,14 +1682,7 @@ module Portage
       1
     end
 
-    # The real HandoffOnly list (docs/plans/buy-skill-and-local-browser.md
-    # Phase 5) into Importer's own injectable `handoff_only_hosts:` seam
-    # (Phase 3 left it defaulting to `[]` for exactly this) — a history/
-    # bookmark domain on the list is kept as `handoff_only: true` and never
-    # probed.
-    def self.browser_importer
-      BrowserImport::Importer.new(handoff_only_hosts: HandoffOnly.new.hosts)
-    end
+    def self.browser_importer = BrowserImport::Importer.new
 
     def self.browser_import_options(opts)
       browser = opts[:browser] || BrowserImport::Profiles.detect || "chrome"

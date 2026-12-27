@@ -1,6 +1,7 @@
 require "uri"
 
 require_relative "../classifier"
+require_relative "../handoff_host"
 require_relative "../index"
 require_relative "../index/builder"
 require_relative "profiles"
@@ -63,23 +64,21 @@ module Portage
           end
         end
 
-        # @param handoff_only_hosts [Array<String>] Tier C hosts (Phase 5
-        #   will supply the user's own `handoff_only_hosts:` config; nothing
-        #   ships that list yet, so it defaults to empty). A history domain
-        #   on it is kept — hand-off only, never probed, never automated.
+        # @param handoff_only [HandoffOnly] a history domain HandoffHost
+        #   restricts is kept — hand-off only, never probed, never automated.
         # @param webmcp_preset_for [#call, nil] `->(origin) { preset_or_nil }`.
         #   Matching a WebMCP preset needs a browser bridge an import doesn't
         #   have (same posture as Index::Sources::WebmcpSweep), so nil (the
         #   default) skips the check entirely.
         # @param readers [#call] `->(family) { reader }` — see Readers.for.
         def initialize(stores: Index::Store.new, products: Index::ProductStore.new,
-                       known_cache: Index::KnownCache.new, prober: Prober.new, handoff_only_hosts: [],
+                       known_cache: Index::KnownCache.new, prober: Prober.new, handoff_only: HandoffOnly.new,
                        webmcp_preset_for: nil, readers: Readers.method(:for), now: Time.now)
           @stores = stores
           @products = products
           @known_cache = known_cache
           @prober = prober
-          @handoff_only_hosts = handoff_only_hosts.map { |h| h.to_s.downcase.delete_prefix("www.") }
+          @handoff_only = handoff_only
           @webmcp_preset_for = webmcp_preset_for
           @readers = readers
           @now = now
@@ -189,7 +188,7 @@ module Portage
         end
 
         def handoff_only?(key)
-          @handoff_only_hosts.any? { |h| key == h || key.end_with?(".#{h}") }
+          HandoffHost.restricted?(key, handoff_only: @handoff_only)
         end
 
         def own_entry(key) = @stores.all.find { |e| Domains.key_of(e["origin"]) == key }

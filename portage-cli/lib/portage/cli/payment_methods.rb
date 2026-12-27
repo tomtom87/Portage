@@ -10,7 +10,7 @@ require_relative "payment_methods/secret_service_backend"
 require_relative "payment_methods/env_backend"
 require_relative "adapter_session"
 require_relative "user_agent"
-require_relative "handoff_only"
+require_relative "handoff_host"
 
 module Portage
   module Cli
@@ -202,7 +202,7 @@ module Portage
       # nothing to set up there regardless of what it answers.
       def handoff_only_host(url)
         uri = normalized_uri(url)
-        uri && @handoff_only.host?(uri.host) ? uri.host : nil
+        uri && HandoffHost.restricted?(uri.host, handoff_only: @handoff_only) ? uri.host : nil
       end
 
       def normalized_uri(url)

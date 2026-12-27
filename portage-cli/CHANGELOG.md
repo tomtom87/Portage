@@ -6,6 +6,11 @@ pre-1.0, so APIs may still shift between minor versions.
 
 ## [Unreleased]
 
+- **Added: resale sites are link-only.** Craigslist, Facebook, Depop, Vinted (every country), Mercari, Poshmark, Grailed, Discogs and Reverb join Walmart, eBay and Best Buy: Portage never sends them a request and hands you the page. For Craigslist and Facebook, `buy` adds a line of advice on meeting a seller. eBay's country sites (ebay.co.uk, ebay.de and so on) are covered too.
+- **Fix: every command now agrees on which sites are never contacted.** `find`, `compare`, `index build`, `index add` and `browser import` checked only your own list (Amazon by default), so they could still send a request to ebay.com, walmart.com, bestbuy.com or, for a buyer, etsy.com.
+- **Fix: buying a saved offer from a link-only site opens the listing.** `buy --offer` and `buy --query` opened the site's homepage.
+- **Fix: `compare` no longer crashes on offers from Shopify's catalogue or a retailer API.** They carry no barcodes, which it didn't allow for. An offer with no price now ranks after the priced ones instead of as the cheapest.
+- **Changed: `legal_notice` says a site's terms restrict automated purchasing agents "or may".** It covers sites whose terms Portage hasn't checked.
 - **Fix: `buy` says "Purchased." only when the store confirms the order.** It took every answer to a payment except `requires_escalation` for a purchase, so a declined card could be reported as bought and counted against the spending caps. A payment the store didn't complete is now `payment_failed`, with the store's reason and the checkout link, and doesn't count.
 - **Added: the `payment_pending` outcome.** When a store has accepted a payment but not finished it, or its reply can't be read, `buy` asks for the checkout again for about 10 seconds and never pays twice. If the order still isn't confirmed it reports `payment_pending`, counts the amount against the caps and uses up the quote.
 

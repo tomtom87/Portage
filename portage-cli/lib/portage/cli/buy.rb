@@ -241,8 +241,7 @@ module Portage
         handoff = @dry_run ? nil : dispatch_handoff_only(url)
         build_report(source: "handoff_only", outcome: "handoff_only", browse: false, checkout: false,
                      checkout_url: url, legal_notice: HandoffOnly::LEGAL_NOTICE, handoff: handoff,
-                     message: "#{@uri.host} restricts automated purchasing agents — Portage opens the page " \
-                              "and you buy.")
+                     message: HandoffHost.message(@uri.host))
       end
 
       def dispatch_handoff_only(url)
