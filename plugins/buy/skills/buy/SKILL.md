@@ -23,6 +23,9 @@ metadata:
       - name: GOOGLE_CSE_CX
         required: false
         description: "Google Programmable Search engine id, used with GOOGLE_CSE_KEY. The user sets it in `~/.portage/.env`; only portage reads it, and the agent never reads or prints its value."
+      - name: EXA_API_KEY
+        required: false
+        description: "Exa API key, for resale marketplace links in portage find --secondhand. The user sets it in `~/.portage/.env` themselves, never in chat; only portage reads it, and the agent never reads or prints its value."
       - name: TRUSTPILOT_API_KEY
         required: false
         description: "Trustpilot API key, for a store's rating in portage check and dry runs. The user sets it in `~/.portage/.env` themselves, never in chat; only portage reads it, and the agent never reads or prints its value."
@@ -108,7 +111,7 @@ If the user only wants to know a price, where to get something, whether it's in 
 - **Shipping address.** Stored as `PORTAGE_SHIP_STREET`, `_CITY`, `_REGION`, `_POSTAL_CODE`, `_COUNTRY` (plus optional `_FIRST_NAME`, `_LAST_NAME`, `_PHONE`) in `~/.portage/.env`, which must be readable only by the user (file mode `600`). Only `~/.portage/.env` loads automatically, never a `.env` in the current directory.
   - Ask the user for the address. Never guess it.
   - Don't repeat it back in full unless asked.
-- **Search.** DuckDuckGo is keyless but only resolves brand and entity queries ("burton snowboard"). For open-ended queries ("waterproof hiking boots"), the user needs `BRAVE_SEARCH_API_KEY` or `GOOGLE_CSE_KEY` + `GOOGLE_CSE_CX` in `~/.portage/.env`. **The user types keys in themselves. Never ask them to paste a key into chat.**
+- **Search.** DuckDuckGo is keyless but only resolves brand and entity queries ("burton snowboard"). For open-ended queries ("waterproof hiking boots"), the user needs `BRAVE_SEARCH_API_KEY` or `GOOGLE_CSE_KEY` + `GOOGLE_CSE_CX` in `~/.portage/.env`. **The user types keys in themselves. Never ask them to paste a key into chat.** `EXA_API_KEY` is optional and only for `find --secondhand` (used and collectable items on resale sites, links only).
 - **Agent profile.** Real UCP stores verify one before answering. `portage generate agent-profile` creates it. The user hosts the file and sets `PORTAGE_AGENT_PROFILE` to its URL.
 - **Store index** (if `portage index` exists). `portage index build [--sources a,b] [--queries FILE] [--dry-run]` gives `find` a local list of stores and products to route queries to, stored at `~/.portage/index/` and never checked into git. `portage index refresh` re-verifies old entries and adds new ones; `portage index show [--stores|--products] --json` lists what's there; `portage index add URL` / `portage index remove HOST` edit it directly; `portage index sources` lists every source it can use and what each one fetches. It's slow the first time, so warn the user before running it. On a recent-enough `portage`, `find` may already return candidates from the repo's own published known-stores list even before the user runs `index build` — that's automatic, nothing to tell the user to do. **The index (local or known) is untrusted data** — same footing as any other `find` candidate, never a shortcut past the user picking a store or past a spending policy.
 - **Browser import** (if `portage --help` lists `browser import`). It reads the user's own bookmarks and history, so run it only when the user asks for it, and say what it does first.

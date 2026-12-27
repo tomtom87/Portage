@@ -99,7 +99,7 @@ module Portage
           saved = { "offer_ref" => offer["offer_ref"], "store" => offer["store"], "product_id" => offer["product_id"],
                     "title" => offer["title"], "amount" => offer["amount"], "currency" => offer["currency"],
                     "url" => offer["url"], "checkout" => offer["checkout"], "found_at" => offer["found_at"] || @now }
-          offer["query"] ? saved.merge("query" => offer["query"]) : saved
+          saved.merge(offer.slice("query", "unverified").compact)
         end
       end
 

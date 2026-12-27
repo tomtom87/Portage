@@ -57,7 +57,7 @@ module Portage
              portage buy --offer REF [--qty N] [--yes] [--dry-run] ...
              portage buy --quote QUOTE_ID --yes [--json] ...
              portage buy --query "..." [--store URL] [--max-price N] [--limit N] ...
-             portage find --query "..." [--max-price N] [--limit N] [--json]
+             portage find --query "..." [--secondhand] [--max-price N] [--limit N] [--json]
              portage find --store URL --query "..." [--max-price N] [--json]  (one store, live, read-only)
              portage ask <url> "question" [--product-id ID ...] [--conversation ID] [--json]
                                           (ask a store a question, read-only; only where it offers ask)
@@ -182,10 +182,22 @@ module Portage
       json = options.delete(:json)
       return 1 unless apply_proxy_settings(options.delete(:proxy))
 
-      report = Find.new(**options).call
+      report = search_stores(options)
       report = with_search_id(report, record_find(report))
       puts json ? JSON.pretty_generate(report) : format_find(report)
       report[:offers].any? ? 0 : 1
+    end
+
+    # `--secondhand` adds one more offer source, which `--store` ignores like
+    # the rest.
+    def self.search_stores(options)
+      return Find.new(**options).call unless options.delete(:secondhand) && !options[:store]
+
+      exa = OfferSources::ExaMarketplaces.new
+      report = Find.new(**options, offer_sources: OfferSources.default + [exa]).call
+      return report if exa.available?
+
+      report.merge(message: "#{report[:message]} Set EXA_API_KEY to search resale marketplaces too.")
     end
 
     # @return [Hash, nil] the saved search entry.
@@ -229,6 +241,7 @@ module Portage
         parser.on("--store URL", "Search only this store's catalogue, live and read-only (http/https)") do |v|
           opts[:store] = v
         end
+        parser.on("--secondhand", "Also search resale marketplaces (needs EXA_API_KEY)") { opts[:secondhand] = true }
         parser.on("--limit N", Integer) { |v| opts[:limit] = v }
         parser.on("--max-price N", Float) { |v| opts[:max_price] = to_minor_units(v) }
         parser.on("--json") { opts[:json] = true }
@@ -2008,8 +2021,9 @@ module Portage
     end
 
     def self.offer_line(offer)
-      parts = ["#{offer[:store]} — #{offer[:title]} (#{offer[:product_id]})", format_price(offer)]
+      parts = ["#{offer[:store]} — #{offer[:title]} (#{offer[:product_id] || offer[:url]})", format_price(offer)]
       parts << "browse only" unless offer[:checkout]
+      parts << "unverified, may be sold" if offer[:unverified]
       parts << "ref #{offer[:offer_ref]}" if offer[:offer_ref]
       parts.join(" — ")
     end

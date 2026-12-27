@@ -26,6 +26,7 @@ On a hand-off-only host, `portage buy <url> --query "..."` returns outcome `hand
 - Listing the retailer as a candidate the user already knows (from their bookmarks, history or index).
 - Comparing it against a price the user reads out to you.
 - Official retailer APIs that Portage integrates as offer sources (Walmart Affiliate, eBay Browse — Buy It Now only, Best Buy Products, Etsy Open API v3, Amazon Creators), where the user has enabled them via `portage setup`'s "Retailer offer sources" step. These still end in hand-off, same as Amazon — none of them has a checkout `portage buy` can drive.
+- Links to resale listings from `portage find --secondhand`. They're `unverified`: no price, and the item may already be sold.
 
 ## Disclaimer
 

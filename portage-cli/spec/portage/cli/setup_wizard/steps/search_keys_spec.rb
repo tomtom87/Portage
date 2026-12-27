@@ -4,7 +4,7 @@ require "stringio"
 RSpec.describe Portage::Cli::SetupWizard::Steps::SearchKeys do
   around { |example| Dir.mktmpdir { |dir| @env_path = File.join(dir, ".env") and example.run } }
 
-  def unset_search_keys_env = { "BRAVE_SEARCH_API_KEY" => nil, "GOOGLE_CSE_KEY" => nil, "GOOGLE_CSE_CX" => nil }
+  def unset_search_keys_env = described_class::FIELDS.transform_values { nil }
 
   def run(answers)
     output = StringIO.new
@@ -16,20 +16,20 @@ RSpec.describe Portage::Cli::SetupWizard::Steps::SearchKeys do
   end
 
   it "leaves the file untouched when every field is left blank" do
-    run("\n\n\n")
+    run("\n\n\n\n")
 
     expect(File.exist?(@env_path)).to be(false)
   end
 
   it "saves whichever keys were typed" do
-    run("brave-key\n\n\n")
+    run("brave-key\n\n\n\n")
 
     expect(Portage::Cli::DotEnv.parse(File.read(@env_path))).to eq("BRAVE_SEARCH_API_KEY" => "brave-key")
   end
 
-  it "never prints either secret key's own value" do
-    output = run("brave-key\ngoogle-key\nmy-cx-id\n")
+  it "never prints a secret key's own value" do
+    output = run("brave-key\ngoogle-key\nmy-cx-id\nexa-key\n")
 
-    expect(output).not_to include("brave-key", "google-key")
+    expect(output).not_to include("brave-key", "google-key", "exa-key")
   end
 end

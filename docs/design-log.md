@@ -4566,3 +4566,38 @@ with a shell could claim that someone had.
 request stays within 256.
 
 Not done: the plugin hasn't run against a live gateway.
+
+## 78. Resale marketplaces: links, and two sources not built (2026-12-27)
+
+People want vinyl, trainers and furniture from other people, on sites with no
+API Portage can buy through. Those sites are now a fixed list next to Walmart,
+eBay and Best Buy, and `HandoffHost.restricted?` is the only place that decides.
+`find`, `compare`, `index` and `browser import` had been asking
+`HandoffOnly#host?`, the user's own Amazon list, so a search result on ebay.com
+still got a UCP probe. The list isn't in `HandoffOnly::DEFAULT_HOSTS`, because
+`amazon?` reads that one.
+
+`find --secondhand` finds listings through Exa. It's a flag and not a source
+that wakes up with its key, because each search costs money and one-off used
+items are noise next to new goods. It keeps the title and URL and never sends
+`contents`: page text would be the scraped listing we don't fetch ourselves. So
+there is no price, and `unverified` says so all the way into `pick`.
+
+Two planned sources weren't built, because of their terms and because Portage
+saves offers to `~/.portage/history.json` with no expiry and shows them again in
+`pick`. Both official pages refused an automated read (403), so this rests on a
+search engine's extracts and other projects' notes.
+
+- **Discogs** (price and number for sale): content may not be displayed "if it
+  is more than six (6) hours older than the information on" Discogs, may not be
+  stored longer than needed, and its restricted data may not go to a third party,
+  which a hosted model may be.
+- **eBay** (minting tokens, auctions, seller and shipping fields): "Displayed
+  item listing information may not be more than six (6) hours older than
+  information displayed on the eBay Site." Data from its "Restricted APIs" may
+  not go into an AI tool without written consent. Whether Browse is one of those
+  isn't clear.
+
+The eBay source from Phase 7 has the same storage problem and is unchanged here.
+Dropping prices from saved offers after six hours would settle the first point
+for both. The AI question needs an answer from eBay and Discogs.

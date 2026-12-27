@@ -61,6 +61,18 @@ module Portage
         nil
       end
 
+      # The POST half of .get_json, for an API that takes its query as JSON.
+      def self.post_json(uri, body:, headers: {})
+        headers = UserAgent.headers.merge("Content-Type" => "application/json").merge(headers)
+        response = Portage::Ucp::Support::Connection.start(uri, route: :search, open_timeout: OPEN_TIMEOUT,
+                                                                read_timeout: READ_TIMEOUT) do |http|
+          http.post(uri.request_uri, JSON.generate(body), headers)
+        end
+        response.is_a?(Net::HTTPSuccess) ? JSON.parse(response.body) : nil
+      rescue StandardError
+        nil
+      end
+
       def self.request(uri, headers, route = :search)
         Portage::Ucp::Support::Connection.start(uri, route: route, open_timeout: OPEN_TIMEOUT,
                                                      read_timeout: READ_TIMEOUT) do |http|

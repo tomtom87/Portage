@@ -145,7 +145,7 @@ portage buy <url> --query "..." [--qty N] [--payment-token TOKEN] [--product-id 
 portage buy --offer REF [--qty N] [--yes] [--dry-run] ...
 portage buy --quote QUOTE_ID --yes [--json] ...
 portage buy --query "..." [--store URL] [--max-price N] [--limit N] ...
-portage find --query "..." [--max-price N] [--limit N] [--json]
+portage find --query "..." [--secondhand] [--max-price N] [--limit N] [--json]
 portage find --store URL --query "..." [--max-price N] [--json]
 portage ask <url> "question" [--product-id ID ...] [--conversation ID] [--json]
 portage compare <url> --product-id ID [--id VALUE ...] [--results N]
@@ -654,7 +654,17 @@ checkout `portage buy` can drive, so Walmart, eBay and Best Buy are
 hand-off only unconditionally and Amazon/Etsy follow the rules in "Hand-off
 targets and hand-off-only hosts" above (Etsy only when *your own* seller
 credentials aren't already configured for `portage-ucp-etsy`). `portage
-doctor` reports which of the five are active.
+doctor` reports which are active.
+
+**Secondhand and collectables.** `portage find --query "..." --secondhand` also
+searches Craigslist, Facebook Marketplace, Depop, Vinted, Mercari, Poshmark,
+Grailed, Discogs, Reverb and eBay, through [Exa](https://exa.ai)'s web search
+with your own `EXA_API_KEY`. Without the flag Exa is never called. It costs
+money per search ($4 per 1,000 when this was written), and its
+[terms](https://exa.ai/assets/Exa_Labs_Terms_of_Service.pdf) are yours to check.
+You get titles and links only: Portage doesn't ask Exa for the page text and
+never opens the listing, so there's no price, links can be stale, and a one-off
+item may already be sold. These offers are marked `unverified`.
 
 ### The `portage setup` wizard
 
