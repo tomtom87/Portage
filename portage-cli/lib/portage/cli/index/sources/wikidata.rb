@@ -11,38 +11,36 @@ module Portage
   module Cli
     module Index
       module Sources
-        # Wikidata SPARQL for retail chains' and brands' official websites
+        # Wikidata SPARQL for well-known shops' and brands' official websites
         # (CC0). Optional and **off by default** (Sources.default excludes
-        # it) — a live, read-only trial run of this exact query on
-        # 2026-09-28 returned real hits (Venchi, DNS, Fix Price, Avtomir and
-        # more, each with a genuine official-site URL), which is the bar
-        # the plan set for keeping it, but the yield skews toward chains
-        # with no UCP/WebMCP support at all — most of what it finds fails
-        # the `/.well-known/ucp` probe like any other candidate, same as a
-        # web-search backend's own noise. Worth keeping for the rare real
-        # hit, not worth running on every default `index build`.
+        # it): it asks up to LIMIT sites for `/.well-known/ucp`, which takes
+        # minutes, and about one in ten answers.
+        #
+        # The published known-stores list is made from this. Being CC0, it may
+        # be republished, which a store platform's catalog may not.
         class Wikidata
           ENDPOINT = "https://query.wikidata.org/sparql".freeze
-          TIMEOUT = 15
-          LIMIT = 200
+          TIMEOUT = 40
+          LIMIT = 500
 
-          # wd:Q507619 = "retail chain". wdt:P279* walks subclasses, so a
-          # supermarket chain or department-store chain tagged as a
-          # subclass of retail chain is included too, not just an exact
-          # match.
+          # Retail chains, department stores, fashion labels and brands that
+          # still exist, best known first: by how many Wikimedia sites cover
+          # them, at least 6.
           QUERY = <<~SPARQL
-            SELECT ?item ?itemLabel ?website WHERE {
-              ?item wdt:P31/wdt:P279* wd:Q507619 .
-              ?item wdt:P856 ?website .
+            SELECT ?item ?itemLabel ?links (SAMPLE(?w) AS ?website) WHERE {
+              VALUES ?class { wd:Q507619 wd:Q1618899 wd:Q431289 wd:Q22687 wd:Q4382945 wd:Q783794 wd:Q18043413 wd:Q3661311 wd:Q1068842 }
+              ?item wdt:P31 ?class ; wdt:P856 ?w ; wikibase:sitelinks ?links .
+              FILTER(?links >= 6) FILTER NOT EXISTS { ?item wdt:P576 [] }
+              { ?item wdt:P452 wd:Q126793 } UNION { ?item wdt:P31 wd:Q1618899 } UNION { ?item wdt:P31 wd:Q507619 } UNION { ?item wdt:P31 wd:Q4382945 } UNION { ?item wdt:P31 wd:Q431289 }
               SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
-            } LIMIT #{LIMIT}
+            } GROUP BY ?item ?itemLabel ?links ORDER BY DESC(?links) LIMIT #{LIMIT}
           SPARQL
                   .freeze
 
           def name = "wikidata"
 
           def description
-            "Wikidata SPARQL for retail chains' official websites (CC0). Off by default (low yield) " \
+            "Wikidata SPARQL for well-known shops' and brands' official websites (CC0). Off by default (slow) " \
               "— opt in with --sources wikidata."
           end
 
@@ -73,7 +71,7 @@ module Portage
           end
 
           def sighting_for(row)
-            url = row.dig("website", "value")
+            url = row.dig("website", "value").to_s.sub(/\Ahttp:/, "https:")
             origin = OfferSources.origin_of(url)
             return nil unless origin
 

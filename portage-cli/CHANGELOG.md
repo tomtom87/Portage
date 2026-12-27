@@ -6,6 +6,16 @@ pre-1.0, so APIs may still shift between minor versions.
 
 ## [Unreleased]
 
+- **Changed: `portage index build` and `refresh` no longer sweep Shopify's catalogue.** Shopify's usage guidelines rule out bulk harvesting and standing product databases. By default they now read only your `stores.yml`; `--sources shopify_catalog` still runs the sweep if you name it. `find` searches the catalogue live as before. Entries you already have stay until you remove them. `--queries` needs that source, and says so.
+- **Changed: the published store list is rebuilt from Wikidata.** The old one came from Shopify's catalogue, which may not be republished. The new list is 41 well-known brands whose own sites support UCP, such as Anker, Fender and Leatherman, and no products. `find` uses it when you name one. Your copy is now replaced once it is a week old, not only when `portage doctor` or `index refresh` runs.
+- **Changed: `find` takes up to 10 offers from Shopify's live catalogue,** up from 5, and asks once more when the catalogue answers with an internal error. Such a search used to come back empty.
+- **Changed: `--sources wikidata` asks for well-known shops and brands,** not any 200 retail chains.
+- **Fix: `find` puts what you searched for first.** It sorted on price alone, so a store with nothing suitable came first with its cheapest product: "aa batteries" led with an iPod battery and football shirts, above Energizer and Duracell. Offers whose names say most of your words now come first, then buyable, then cheapest. Nothing is hidden. `buy` without a store, `pick` and the MCP server's `find_products` use the same order.
+- **Fix: Shopify catalogue offers no longer rank last or show as "browse only".** Portage hadn't checked those stores yet, and treated that as unable to buy.
+- **Fix: an open price watch alerts only on what it names.** `portage watch add --query "aa batteries"` could report a cheap iPod battery as a hit. An offer now needs every word of the search in its name. Watches on one item are unchanged.
+- **Fix: `compare` orders `unconfirmed` offers by how close the name is,** then price.
+- **Added: `find` says when no web search key is set,** as a line under the results and `notice` in JSON, because results without a Brave or Exa key are thin.
+
 ## [0.22.0] - 2026-12-27
 
 - **Added: the MCP server's `watch_price` tool** runs `portage watch add`, `check`, `list` and `remove`, so an agent with no shell can watch a price. It never buys, quotes or approves, and nothing checks by itself. 16 tools.

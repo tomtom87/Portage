@@ -1098,6 +1098,22 @@ RSpec.describe Portage::Cli do
       end
     end
 
+    it "says --queries does nothing unless the source that reads it is named" do
+      builder = instance_double(Portage::Cli::Index::Builder,
+                                build: { sources_run: [], candidates: 0, new_origins_checked: [], verified: [],
+                                         capped: false, products_added: 0 })
+      allow(Portage::Cli::Index::Builder).to receive(:new).and_return(builder)
+
+      Dir.mktmpdir do |dir|
+        file = File.join(dir, "queries.txt")
+        File.write(file, "coffee")
+        run = ->(*extra) { capture_stdout { described_class.run(["index", "build", "--queries", file, *extra]) } }
+
+        expect { run.call }.to output(/--sources shopify_catalog/).to_stderr
+        expect { run.call("--sources", "shopify_catalog") }.not_to output.to_stderr
+      end
+    end
+
     it "passes --export through to the builder and reports what was written" do
       builder = instance_double(Portage::Cli::Index::Builder,
                                 build: { sources_run: [], candidates: 0, new_origins_checked: [], verified: [],

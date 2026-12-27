@@ -477,7 +477,7 @@ RSpec.describe Portage::Cli::SearchBackends do
       it "is available from the known cache alone, with no local index" do
         allow(stores).to receive(:all).and_return([])
         allow(products).to receive(:all).and_return([])
-        allow(known).to receive(:fetch_if_missing!)
+        allow(known).to receive(:fetch_if_due!)
         allow(known).to receive(:stores).and_return({ "https://known.example" => store_entry("https://known.example") })
         allow(known).to receive(:products).and_return({})
 
@@ -487,7 +487,7 @@ RSpec.describe Portage::Cli::SearchBackends do
       it "routes a known-cache store the same way a local one is routed" do
         allow(stores).to receive(:all).and_return([])
         allow(products).to receive(:all).and_return([])
-        allow(known).to receive(:fetch_if_missing!)
+        allow(known).to receive(:fetch_if_due!)
         allow(known).to receive(:stores).and_return(
           { "https://known.example" => store_entry("https://known.example", categories: { "1" => 1 }) }
         )
@@ -500,7 +500,7 @@ RSpec.describe Portage::Cli::SearchBackends do
       it "lets the user's own entry for the same origin win over the known cache" do
         allow(stores).to receive(:all).and_return([store_entry("https://both.example", categories: { "1" => 9 })])
         allow(products).to receive(:all).and_return([])
-        allow(known).to receive(:fetch_if_missing!)
+        allow(known).to receive(:fetch_if_due!)
         allow(known).to receive(:stores).and_return(
           { "https://both.example" => store_entry("https://both.example", categories: { "1" => 1 }) }
         )
@@ -517,12 +517,12 @@ RSpec.describe Portage::Cli::SearchBackends do
         allow(products).to receive(:all).and_return([])
         allow(known).to receive(:stores).and_return({})
         allow(known).to receive(:products).and_return({})
-        allow(known).to receive(:fetch_if_missing!)
+        allow(known).to receive(:fetch_if_due!)
 
         backend.available?
         backend.search("anything")
 
-        expect(known).to have_received(:fetch_if_missing!).once
+        expect(known).to have_received(:fetch_if_due!).once
       end
     end
   end

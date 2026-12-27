@@ -19,8 +19,8 @@ module Portage
       # this cache *underneath* Store/ProductStore rather than the other
       # way round; this class never writes into Store/ProductStore itself.
       #
-      # Fetched lazily the first time a caller needs it and no cache file
-      # exists yet (SearchBackends::Index#available?/#search), refreshed
+      # Fetched when a caller needs it and there is no cache, or one older than
+      # STALE_AFTER (SearchBackends::Index#available?/#search), refreshed
       # unconditionally by `portage index refresh`, and refreshed by
       # `doctor` when it finds the cache older than STALE_AFTER. A fetch
       # failure — offline, timeout, bad JSON, a non-2xx response — is
@@ -83,13 +83,11 @@ module Portage
           a.nil? || a > STALE_AFTER
         end
 
-        # The "first run" trigger: only fetches when there's no cache file
-        # at all — a stale-but-present cache is left for `index
-        # refresh`/`doctor` to decide about, not silently re-fetched on
-        # every `find`.
+        # `find`'s trigger: no cache yet, or one over a week old, so a store
+        # taken off the published list also leaves the machines that have it.
         # @return [Boolean] whether a fetch happened (and its outcome).
-        def fetch_if_missing!
-          return false if exists?
+        def fetch_if_due!
+          return false if exists? && !stale?
 
           refresh!
         end

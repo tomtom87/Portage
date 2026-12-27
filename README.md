@@ -146,7 +146,7 @@ portage find --query "burton snowboards" --json
 portage buy "burton snowboards" --max-price 600 --dry-run --json
 ```
 
-`find` works with no keys. Its default search, DuckDuckGo's keyless API, resolves brand and store names ("burton snowboards") but not open-ended queries ("waterproof hiking boots"). For those, add a Brave search key, or an Exa one, which Portage asks first: `portage setup` asks, and [search backends](portage-cli/README.md#search-backends) has the details. **Using Google search keys?** Google ends that API on 2027-01-01, so switch to one of these. `buy` without a store URL lists offers and, in a terminal, lets you pick one. `--dry-run` shows the real total and never charges.
+**Add a search key for good results.** Without one, `find` still works, but it covers only Shopify's catalogue, stores Portage already knows and exact brand names (DuckDuckGo's keyless API finds "burton snowboards", not "waterproof hiking boots"). Use a Brave key, or an Exa one, which Portage asks first: `portage setup` asks, and [search backends](portage-cli/README.md#search-backends) has the details. **Using Google search keys?** Google ends that API on 2027-01-01, so switch to one of these. `buy` without a store URL lists offers and, in a terminal, lets you pick one. `--dry-run` shows the real total and never charges.
 
 To wait for a better price, take an offer's ref from `find` and set a target. Then run `portage watch check` once a day, from cron or your agent's scheduler ([how](portage-cli/README.md#watch-a-price)):
 

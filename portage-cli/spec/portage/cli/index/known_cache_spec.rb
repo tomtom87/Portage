@@ -70,14 +70,18 @@ RSpec.describe Portage::Cli::Index::KnownCache do
     expect(cache.refresh!).to be false
   end
 
-  it "only fetches when there's no cache yet — fetch_if_missing! is a no-op once a cache exists" do
+  it "fetches again only once the cache is over a week old" do
     stub_request(:get, "https://example.test/stores.json").to_return(body: stores_body.to_json, status: 200)
     stub_request(:get, "https://example.test/products.json").to_return(body: products_body.to_json, status: 200)
     cache.refresh!
 
     expect(a_request(:get, "https://example.test/stores.json")).to have_been_made.once
-    expect(cache.fetch_if_missing!).to be false
+    expect(cache.fetch_if_due!).to be false
     expect(a_request(:get, "https://example.test/stores.json")).to have_been_made.once
+
+    File.utime(Time.now, Time.now - (8 * 24 * 60 * 60), @stores_path)
+    expect(cache.fetch_if_due!).to be true
+    expect(a_request(:get, "https://example.test/stores.json")).to have_been_made.twice
   end
 
   it "is stale with no cache at all, and once older than 7 days" do

@@ -153,6 +153,21 @@ RSpec.describe Portage::Cli::Compare do
     expect(report[:offers].first[:match]).to eq(:likely)
   end
 
+  it "puts the closest name first among unconfirmed matches, and the cheapest among confirmed ones" do
+    stub_discover(
+      "https://origin.example" => origin_session(product: product(barcode: "012345")),
+      "https://a.example" => candidate_session(products: [product(id: "other", title: "Doormat", price: 100),
+                                                          product(id: "same-name", price: 900)]),
+      "https://b.example" => candidate_session(products: [product(id: "dear", price: 800, barcode: "012345"),
+                                                          product(id: "cheap", title: "Throw", price: 700,
+                                                                  barcode: "012345")])
+    )
+
+    report = compare(backends: [backend("duckduckgo", ["https://a.example", "https://b.example"])]).call
+
+    expect(report[:offers].map { |o| o[:product_id] }).to eq(%w[cheap dear same-name other])
+  end
+
   it "truncates to --results after ranking, not before" do
     origin = product(id: "orig1")
     cheap = product(id: "p-cheap", price: 100)

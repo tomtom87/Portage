@@ -282,6 +282,25 @@ RSpec.describe Portage::Cli::Find do
     expect(report[:offers].map { |o| o[:product_id] }).to eq(%w[p1 p2])
   end
 
+  it "ranks what was asked for above a cheaper product that isn't it" do
+    speaker = product.merge("id" => "junk", "title" => "Miniature Round Speaker", "url" => "https://shop.example/x",
+                            "price_range" => { "min" => { "amount" => 149, "currency" => "USD" } })
+    allow(Portage::Ucp::Client).to receive(:discover).and_return(session(products: [speaker, product]))
+
+    report = find(backends: [backend("duckduckgo", ["https://shop.example"])]).call
+
+    expect(report[:offers].map { |o| o[:product_id] }).to eq(%w[p1 junk])
+  end
+
+  it "says when no web search key is set, but not with one or for a named store" do
+    allow(Portage::Ucp::Client).to receive(:discover).and_return(session(products: [product]))
+    free = backend("duckduckgo", ["https://shop.example"])
+
+    expect(find(backends: [free]).call[:notice]).to include("No web search key", "portage setup")
+    expect(find(backends: [free, backend("brave", [])]).call).not_to have_key(:notice)
+    expect(find(backends: [free], store: "https://shop.example").call).not_to have_key(:notice)
+  end
+
   it "keeps searching when one store's catalog call blows up" do
     broken = instance_double(Portage::Ucp::Client::Session, advertises?: true)
     allow(broken).to receive(:search_catalog).and_raise(StandardError)
@@ -318,8 +337,18 @@ RSpec.describe Portage::Cli::Find do
       expect(report[:candidates].map { |c| c[:origin] }).to eq(["https://shop.example"])
     end
 
-    it "ranks a merged offer source offer against probed offers by buyable-then-price, same as any other offer" do
-      cheaper_unbuyable = catalog_offer.merge(amount: 100)
+    it "ranks an offer whose store wasn't checked yet on price, not below every checked one" do
+      cheaper = catalog_offer.merge(amount: 100)
+      allow(Portage::Ucp::Client).to receive(:discover).and_return(session(products: [product]))
+
+      report = find(backends: [backend("duckduckgo", ["https://shop.example"])],
+                    offer_sources: [offer_source([cheaper])]).call
+
+      expect(report[:offers].map { |o| o[:product_id] }).to eq(["gid://shopify/ProductVariant/9", "p1"])
+    end
+
+    it "ranks an offer that can't be checked out below one that can, whatever it costs" do
+      cheaper_unbuyable = catalog_offer.merge(amount: 100, checkout: false)
       allow(Portage::Ucp::Client).to receive(:discover).and_return(session(products: [product]))
 
       report = find(backends: [backend("duckduckgo", ["https://shop.example"])],

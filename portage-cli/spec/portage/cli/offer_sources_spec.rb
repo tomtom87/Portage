@@ -85,6 +85,22 @@ RSpec.describe Portage::Cli::OfferSources::ShopifyCatalog do
     expect(described_class.new.offers("hiking boots")).to eq([])
   end
 
+  it "asks once more when the catalog answers with an internal error, then gives up" do
+    stub_catalog([catalog_product])
+    ok = mcp_client.call_tool
+    error = MCP::Client::RequestHandlerError.new("Internal error", {})
+    answers = [error, ok, error, error, ok]
+    calls = 0
+    allow(mcp_client).to receive(:call_tool) do
+      calls += 1
+      answers.shift.then { |a| a.is_a?(Exception) ? raise(a) : a }
+    end
+
+    expect(described_class.new.offers("dog food").length).to eq(1)
+    expect(described_class.new.offers("dog food")).to eq([])
+    expect(calls).to eq(4)
+  end
+
   it "times out rather than hanging forever" do
     stub_catalog([catalog_product])
     allow(mcp_client).to receive(:call_tool) { sleep 0.3 }
