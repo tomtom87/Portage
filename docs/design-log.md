@@ -4536,3 +4536,33 @@ Known gaps against UCP's lookup rules, not closed here. Variants carry no
 The default omits only what `get_product` answers with `nil`, so an adapter
 that raises on an unknown id fails the whole batch. Wix's did, on a 404; it now
 returns `nil` like the others.
+
+## 79. OpenClaw can ask the person itself (2026-12-27)
+
+In the OpenClaw plugin, the yes is the model setting `relayed_yes`, so it is only
+as good as the model's asking. OpenClaw's `before_tool_call` hook can return
+`requireApproval`, which stops the call until a person answers in their chat.
+`askBeforeBuying` uses it.
+
+The hook is on `portage_buy_quote`, not `portage_approve`. Buying is where money
+moves, and a quote can reach it without a relayed yes: approved earlier, or under
+a policy that asks for none. So with the setting on, people answer twice, in the
+chat and on the button. Letting the button stand in for the relayed yes would
+need the plugin to record approvals itself.
+
+The request is built from `portage approve QUOTE_ID --json`, which reports a
+quote and records nothing. The model supplies the quote id and no more. The hook
+hands the same id back, because OpenClaw lets another plugin's hook change it
+after ours has read it. A detail that is missing or odd blocks the call. The
+product name goes last, so text in it can't pass for the total or the store.
+
+It is off by default because OpenClaw blocks a call it has nowhere to ask about,
+which would stop every purchase on such a setup. It doesn't satisfy
+`require_approval: person`: Portage can't see who tapped the button, and an agent
+with a shell could claim that someone had.
+
+`requireApproval` came in March 2026, before our oldest supported gateway,
+2026.5.28. That release allows a 256-character description, not 512, so the
+request stays within 256.
+
+Not done: the plugin hasn't run against a live gateway.

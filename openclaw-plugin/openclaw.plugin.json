@@ -94,6 +94,11 @@
         "exclusiveMinimum": 0,
         "default": 120,
         "description": "Per-call timeout in seconds."
+      },
+      "askBeforeBuying": {
+        "type": "boolean",
+        "default": false,
+        "description": "Before every purchase, have OpenClaw ask you to approve or deny it in your chat, showing the item, store, quantity and total. Portage's own approval and spending policy still apply. Leave it off if none of your chats can answer OpenClaw approvals: OpenClaw then blocks every purchase."
       }
     }
   },

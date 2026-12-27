@@ -85,7 +85,7 @@ function describeFailure(bin: string, o: ExecOutcome, timeoutMs: number): string
   return null; // non-zero exit: handled by the caller
 }
 
-export function createRunner(config: PortageConfig, runCommand: RunCommand): Runner {
+export function createRunner(config: Pick<PortageConfig, "portageBin" | "timeoutSeconds">, runCommand: RunCommand): Runner {
   const bin = config.portageBin;
   let versionCheck: Promise<string | null> | undefined;
 
