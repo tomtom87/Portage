@@ -15,6 +15,13 @@ pre-1.0, so APIs may still shift between minor versions.
 - **Changed: `legal_notice` says a site's terms restrict automated purchasing agents "or may".** It covers sites whose terms Portage hasn't checked.
 - **Fix: `buy` says "Purchased." only when the store confirms the order.** It took every answer to a payment except `requires_escalation` for a purchase, so a declined card could be reported as bought and counted against the spending caps. A payment the store didn't complete is now `payment_failed`, with the store's reason and the checkout link, and doesn't count.
 - **Added: the `payment_pending` outcome.** When a store has accepted a payment but not finished it, or its reply can't be read, `buy` asks for the checkout again for about 10 seconds and never pays twice. If the order still isn't confirmed it reports `payment_pending`, counts the amount against the caps and uses up the quote.
+- **Added: `portage orders status ORDER_ID` asks the store where an order is.** It reports each line's status, shipments with carrier and tracking, refunds and returns, and the order's page. Read-only. Many stores won't answer without a sign-in, which is `store_refused` with the order's page to open. Hand-off-only stores are never contacted.
+- **Added: `portage orders status --checkout CHECKOUT_ID` follows up a `payment_pending` purchase.** It asks the store once and never pays. A confirmed payment is recorded as a purchase, a refused one stops counting against the spending caps, and anything else stays pending.
+- **Added: `buy` keeps the order id and order page of a purchase at another store.** They are in the `purchased` report, `history` and `orders list`, which used to show no order id for these. `orders list` entries also have `store_url`. Orders placed with older versions still have none.
+- **Added: the MCP server's `reconcile_orders` takes `order_id` or `pending_payment`** for the two `orders status` lookups. Still 15 tools.
+- **Fix: a hand-off's order page is kept when the store won't show the order.** `orders reconcile` saved nothing then.
+- **Changed: `orders reconcile` never contacts Walmart, eBay, Best Buy or (for buyers) Etsy.** It only skipped the hosts on your own hand-off list. `buy` already skipped them all.
+- **Fix: own-store commands print only their result on stdout.** With an adapter configured, the UCP server's event log was mixed into `--json` output. It now goes to stderr.
 
 ## [0.20.1] - 2026-12-27
 

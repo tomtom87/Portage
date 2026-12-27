@@ -12,4 +12,8 @@ Portage::Cli::DotEnv.load
 
 require "portage/cli"
 
+# stdout is the command's result, often JSON. An own-store adapter runs the
+# UCP server in this process, whose event log goes to stdout by default.
+Portage::Ucp.configuration.logger = Logger.new($stderr)
+
 exit(Portage::Cli.run(ARGV.map { |arg| arg.dup.force_encoding(Encoding::UTF_8) }))

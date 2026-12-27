@@ -4606,3 +4606,43 @@ from any store, is now marked `price_cached` and shown as a cached price that
 needs a new search. The owner chose a label over hiding the price. It still shows
 the old number, so it may not meet eBay's wording. The AI question needs an
 answer from eBay and Discogs.
+
+## 80. Orders can be asked about, and a pending payment settled (2026-12-27)
+
+The `buy` skill told agents to report shipping status, and no command fetched it.
+`Session#get_order` existed, but only `orders reconcile` called it, once, for a
+snapshot. `orders status ORDER_ID` calls it on request and writes nothing.
+
+A purchase `buy` completed at a remote store left no order id anywhere: the
+Dispatcher that writes the journal and ledger runs at the merchant. The id and
+permalink from the completed checkout now go in the history entry, which already
+has the store's address and is what `orders list` reads for these purchases.
+Writing journal and ledger rows as reconcile does would have meant two more
+writes after payment for the same two values. The cost is that `history clear`
+forgets them.
+
+Reconcile's way back into a store moved to `StoreSession`, shared by all three
+callers. The hand-off-only guard there is now `HandoffHost`, the same answer
+`buy` and `check` give.
+
+`store_refused` is expected to be the common outcome. A store can ask for a
+signed-in buyer before it shows an order, and `portage` never signs the shopper
+in, so the permalink is the useful part of that report. Not checked against a
+live store.
+
+`--checkout` picks up what section 77 left open. `PolicyGuard` counts `complete`
+transactions, so a refusal only has to mark the record `failed`. That happens
+only on a readable checkout with the right id and a status from
+`Completion::REFUSED`. An error reply, a missing checkout or a reply about
+another one leaves the amount counted, because none of them says the money
+wasn't taken. A confirmed payment leaves the transaction alone: it already counts
+at the amount sent for payment, and settling it again would move it to a later
+cap window. If the store charged more, the report warns, but the cap doesn't see
+the difference.
+
+The buyer MCP server stays at its limit of 15 tools, so both lookups are
+parameters of `reconcile_orders`. `list_orders` was the other candidate, but it
+promises never to contact a store.
+
+Price watching is text in the `shop-research` skill, not code. The host already
+has a scheduler, and `find --store` already answers the question.

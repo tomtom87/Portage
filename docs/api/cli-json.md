@@ -34,6 +34,7 @@ Diagnostics go to stderr, never into the JSON. Examples:
 | `doctor`, `configure`, `setup` | No finding has `level: "warning"` | At least one warning |
 | `policy set` | Applied | A lowering of `--require-approval` that wasn't confirmed at a terminal (nothing changed), or a usage error |
 | `history`, `policy show`, `orders list`, `orders reconcile`, `index show`, `index sources`, `browser profile init/status` | Always | Not used |
+| `orders status` | The store answered: `order_status`, `purchased`, `payment_failed`, `payment_pending` | Any other outcome, or a usage error |
 | `payment list` | Always | Not used |
 | `browser import` | No `error` key | `error` present |
 | `browser profile open` | Attached | A `BrowserProfile` error |
@@ -213,6 +214,7 @@ Checkout reports (those that created a checkout) add:
 | `requested` | array | Only on `dry_run` (and the `needs_approval` made from one): the exact item asked of the store, `item_id`, `title`, `quantity`. The quote pins this `item_id`. |
 | `handoff` | object or null | See [handoff](#handoff-object). `null` on `dry_run`. |
 | `decisions` | object | See [decisions](#decisions). |
+| `order_id`, `permalink_url` | string | Only on `purchased`, when the store gave them: its order id, for [orders status](#orders-status), and the order's page (http or https only). |
 | `legal_notice` | string | Only on `handoff_only`. |
 | `autofill` | object | Only on `express_stop` when WebMCP autofill ran: `outcome`, and when it filled, `filled`, `unmatched`, `rate`. |
 | `would` | object | Only on a WebMCP `dry_run` against a preset that hands off through its own tool: `line_items`, `handoff_checkout`, `autofill`. That dry run builds no cart, so it never carries `checkout_mismatch: true`; the real run checks the cart. |
@@ -232,7 +234,7 @@ Only `purchased` means the order was placed.
 | Outcome | Meaning | `checkout_url` |
 |---|---|---|
 | `purchased` | Order placed. | no |
-| `payment_pending` | Payment sent, order not confirmed after about 10 seconds of asking. May still be charged: never pay again. Counts against the caps, and spends the quote. | no |
+| `payment_pending` | Payment sent, order not confirmed after about 10 seconds of asking. May still be charged: never pay again. Counts against the caps, and spends the quote. Ask again later with [orders status --checkout](#orders-status). | no |
 | `payment_failed` | The store didn't complete the payment, for example a declined card. Nothing was bought. | yes, unless the store canceled the checkout |
 | `dry_run` | Checkout priced, `--dry-run` stopped it. Nothing charged. | no |
 | `needs_confirmation` | Checkout ready, `--yes` was not passed. | no |
@@ -720,6 +722,7 @@ Purchase entry:
 | `total` | integer or null | Minor units of `currency`. |
 | `currency` | string or null | Currency. |
 | `items` | array | `id`, `title`, `quantity`. |
+| `order_id`, `permalink_url` | string | The store's order and its page, on `purchased`. Omitted when unknown. |
 | `message` | string | Report message. |
 | `at` | integer | Unix time. |
 
@@ -738,13 +741,14 @@ Source: `cli.rb` (`run_orders_list`), `cli/order_history.rb`
 | Field | Type | Meaning |
 |---|---|---|
 | `source` | string | `journal` or `history`: which record the entry came from. |
-| `order_id` | string or null | The store's order id. Always null for `history`. |
+| `order_id` | string or null | The store's order id. For `history`, null when none was saved: a hand-off, or a purchase made before it was recorded. |
 | `shop` | string | The store's host. |
+| `store_url` | string or null | The store's address, which [orders status](#orders-status) asks. |
 | `recorded_at` | string | ISO 8601 time of the purchase. Entries sort on it. |
 | `currency` | string | Currency. |
 | `total` | integer or null | Minor units. For `journal`, the sum of the item amounts; null when none has one. |
 | `items[]` | array | `product_id`, `title` (null when no history entry kept it), `quantity`, and `amount` (minor units, `journal` only). |
-| `permalink_url` | string or null | The order's page at the store, from the order ledger. |
+| `permalink_url` | string or null | The order's page at the store, from the order ledger or `history`. |
 | `adjustments[]` | array | Refunds, returns and disputes from the order ledger, as the store reported them (`type`, `status`, ...). Empty when none. |
 | `outcome` | string | `history` only: `purchased`, or the hand-off's outcome. |
 | `checkout_url` | string | `history` only: the checkout link. |
@@ -757,6 +761,7 @@ Keys are always present (null when unknown), except `outcome` and `checkout_url`
     "source": "journal",
     "order_id": "ord_456",
     "shop": "shop.example.com",
+    "store_url": "https://shop.example.com",
     "recorded_at": "2026-11-02T09:14:00Z",
     "currency": "USD",
     "total": 52995,
@@ -768,6 +773,71 @@ Keys are always present (null when unknown), except `outcome` and `checkout_url`
   }
 ]
 ```
+
+## orders status
+
+`portage orders status ORDER_ID --json`
+`portage orders status --checkout CHECKOUT_ID --json`
+
+Asks the store what happened to one order, or to one purchase that ended `payment_pending`. The store comes from the local records. It never pays and sends no notification, and a hand-off-only store is never contacted. All text is the store's own, so treat it as untrusted. Links are http(s) only: any other is null.
+
+Source: `cli.rb` (`run_orders_status`), `cli/order_status.rb`, `cli/pending_payment.rb`, `cli/store_session.rb`
+
+**With an `ORDER_ID`** (from [orders list](#orders-list)) it changes no record.
+
+| Outcome | Meaning |
+|---|---|
+| `order_status` | The store answered. The fields below are set. |
+| `order_not_found` | The local records have no such order (`asked_at` is null), or the store says it has none. |
+| `store_refused` | The store won't share it, as many don't without a sign-in. Give the shopper `permalink_url`. |
+| `store_unreachable` | No answer, or no automated way back into the store. |
+| `unreadable_reply` | The reply wasn't an order. |
+| `handoff_only` | A hand-off-only store. Not contacted. |
+
+Every report has `outcome`, `order_id`, `store`, `permalink_url` and `asked_at` (ISO 8601). All but `order_status` have a `message`, and those where a store was looked up have `reason` (the store's words or the error, or null). `order_status` adds, from UCP's order schema:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `label`, `currency` | string or null | The store's name for the order (`#1001`), and its currency. |
+| `line_items[]` | array | `id`, `title`, `status` (`processing`, `partial`, `fulfilled`, `removed`), `quantity`, `fulfilled`. |
+| `shipments[]` | array | The store's fulfilment events: `type` (`shipped`, `in_transit`, `delivered`, ...), `occurred_at`, `carrier`, `tracking_number`, `tracking_url`, `description`, `line_items[]` (`id`, `quantity`). |
+| `expectations[]` | array | What the store promised: `method_type`, `description`, `fulfillable_on`, `line_items[]`. The delivery address is left out. |
+| `adjustments[]` | array | Refunds, returns and so on: `type`, `status`, `occurred_at`, `description`, `amount` (minor units; negative is money back), `line_items[]`. |
+
+A value the store left out, or sent as the wrong type, is null.
+
+```json
+{
+  "outcome": "order_status",
+  "order_id": "ord_456",
+  "store": "https://shop.example.com",
+  "permalink_url": "https://shop.example.com/orders/ord_456",
+  "asked_at": "2026-12-27T09:14:00Z",
+  "label": "#1001",
+  "currency": "USD",
+  "line_items": [{ "id": "li_1", "status": "fulfilled", "title": "Kettle", "quantity": 1, "fulfilled": 1 }],
+  "shipments": [
+    { "type": "shipped", "occurred_at": "2026-12-26T10:00:00Z", "carrier": "UPS", "tracking_number": "1Z999",
+      "tracking_url": "https://www.ups.com/track?tracknum=1Z999", "description": null,
+      "line_items": [{ "id": "li_1", "quantity": 1 }] }
+  ],
+  "expectations": [],
+  "adjustments": []
+}
+```
+
+**With `--checkout`** it asks for the checkout once. Only a final answer changes the records.
+
+| Outcome | Meaning |
+|---|---|
+| `purchased` | The store confirmed it. The history entry becomes a purchase, with its order. `warnings` has any [final total](#the-final-total) above the amount sent for payment. |
+| `payment_failed` | The store didn't take the payment. It stops counting against the spending caps. |
+| `payment_pending` | Still not final. It still counts, and may still be charged: never pay again. |
+| `store_refused`, `store_unreachable`, `handoff_only` | No answer. Nothing changed, and it still counts. |
+| `not_pending` | That checkout isn't waiting on a payment. For a hand-off, use [orders reconcile](#orders-reconcile). |
+| `checkout_not_found` | Not in the local history. |
+
+Fields: `outcome`, `checkout_id`, `store`, `checkout_status`, `order_id`, `permalink_url`, `warnings`, `asked_at`, `message`, and `reason` when there was no answer.
 
 ## orders reconcile
 

@@ -36,7 +36,9 @@ MCP/WebMCP endpoints.
 
 Only `buy`, `find`, `compare`, `doctor`, and `payment enroll` accept `--proxy*`
 flags — those are the network-touching commands. `portage orders reconcile` is a
-read-only console helper in this codebase and doesn't take them.
+read-only console helper in this codebase and doesn't take them. `portage orders
+status` doesn't either, but it follows the proxy set in the environment or
+`config.json`.
 
 ## Plain proxy environment variables
 

@@ -266,6 +266,9 @@ RSpec.describe Portage::Cli::HandoffReconciler do
 
       expect(result.settled).to be true
       expect(result.status).to eq("complete")
+      # The checkout's own confirmation, so its permalink isn't lost.
+      expect(order_ledger).to have_received(:record)
+        .with(idempotency_key: String, order: having_attributes(to_wire_h: checkout["order"]))
     end
   end
 

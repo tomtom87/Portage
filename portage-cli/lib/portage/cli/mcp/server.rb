@@ -26,8 +26,9 @@ module Portage
                        "(see get_status), approve_quote returns needs_approval even with their yes: " \
                        "they approve in their own terminal with `portage approve QUOTE_ID`, then you " \
                        "call buy_quote. Use list_orders for their order history (check it before " \
-                       "buying so nothing is bought twice), reconcile_orders to settle hand-offs they " \
-                       "finished, and get_status for setup, spending policy and payment methods. To grow " \
+                       "buying so nothing is bought twice), reconcile_orders to track an order's shipping, " \
+                       "settle hand-offs they finished and follow up an unconfirmed payment, and " \
+                       "get_status for setup, spending policy and payment methods. To grow " \
                        "the local index: add_store adds one store the shopper names, and " \
                        "import_browser_history finds stores in their browser history only when they ask " \
                        "(it reads personal data): show its preview (kept[] only), and set confirm true " \

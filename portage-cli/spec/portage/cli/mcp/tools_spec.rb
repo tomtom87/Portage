@@ -67,6 +67,9 @@ RSpec.describe Portage::Cli::Mcp::Tools do
         %w[buy https://s.example --query kettle --product-id 1 --handoff-target profile --json],
       ["reconcile_orders", {}] => %w[orders reconcile --json],
       ["reconcile_orders", { checkout: "co_123" }] => %w[orders reconcile --checkout co_123 --json],
+      ["reconcile_orders", { order_id: "gid://shopify/Order/1" }] =>
+        %w[orders status gid://shopify/Order/1 --json],
+      ["reconcile_orders", { pending_payment: "co_123" }] => %w[orders status --checkout co_123 --json],
       ["import_browser_history", {}] => %w[browser import --max-probes 15 --dry-run --json],
       ["import_browser_history", { confirm: false }] => %w[browser import --max-probes 15 --dry-run --json],
       ["import_browser_history", { confirm: true }] => %w[browser import --max-probes 15 --yes --json],
@@ -106,6 +109,11 @@ RSpec.describe Portage::Cli::Mcp::Tools do
 
       expect(result.error?).to be(true)
       expect(result.content.first[:text]).to include("invalid input: url")
+      expect(spawned).to be_empty
+    end
+
+    it "refuses reconcile_orders with more than one thing to follow" do
+      expect(call("reconcile_orders", { order_id: "ord_1", checkout: "co_1" }).error?).to be(true)
       expect(spawned).to be_empty
     end
 
@@ -223,6 +231,8 @@ RSpec.describe Portage::Cli::Mcp::Tools do
                    --proxy-passthrough --notify-webhook --autofill --handoff-target]
 
     variants = { "quote_purchase (store)" => quote_by_store, "hand_off (store)" => hand_off_by_store,
+                 "reconcile_orders (order)" => { order_id: "ord_1" },
+                 "reconcile_orders (payment)" => { pending_payment: "co_123" },
                  "pick_offer (compare)" => { compare: "of_1a2b3c" }, "pick_offer (view)" => { view: "of_1a2b3c" } }
     # The only flags a tool's own argv may carry among `forbidden`.
     allowed_flags = { "approve_quote" => %w[--via --relayed-yes], "buy_quote" => %w[--yes],
