@@ -47,7 +47,7 @@ RSpec.describe Portage::Cli::History do
       history(now: Time.at(1_700_000_000))
         .record_search(query: "cold", offer_count: 1, message: "ok", offers: [offer("of_aaaaaa")])
 
-      expect(history.offer("of_aaaaaa")).to eq(
+      expect(history(now: Time.at(1_700_000_000)).offer("of_aaaaaa")).to eq(
         "offer_ref" => "of_aaaaaa", "store" => "https://shop.example", "product_id" => "p1",
         "title" => "Cold Brew", "amount" => 2400, "currency" => "USD",
         "url" => "https://shop.example/products/cold", "checkout" => true, "found_at" => 1_700_000_000,
@@ -61,6 +61,21 @@ RSpec.describe Portage::Cli::History do
                                                          offers: [saved])
 
       expect(history.offer("of_aaaaaa")).to include("store" => "https://shop.example", "found_at" => 1_600_000_000)
+    end
+
+    it "marks a price over six hours old as cached, in the search, the offer and the choice shown" do
+      found = 1_700_000_000
+      history(now: Time.at(found))
+        .record_search(query: "cold", offer_count: 2, message: "ok",
+                       offers: [offer("of_aaaaaa"), offer("of_bbbbbb", amount: nil)])
+
+      expect(history(now: Time.at(found + (6 * 3600))).offer("of_aaaaaa")).not_to have_key("price_cached")
+
+      later = history(now: Time.at(found + (6 * 3600) + 1))
+      expect(later.offer("of_aaaaaa")).to include("price_cached" => true, "amount" => 2400)
+      expect(later.offer("of_bbbbbb")).not_to have_key("price_cached")
+      choice = Portage::Cli::OfferChoice.for(later.search["offers"].first)
+      expect(choice).to include(price_cached: true, label: a_string_including("24.00 USD (cached price"))
     end
 
     it "leaves the offers key off a search that found none" do

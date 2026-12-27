@@ -658,13 +658,25 @@ doctor` reports which are active.
 
 **Secondhand and collectables.** `portage find --query "..." --secondhand` also
 searches Craigslist, Facebook Marketplace, Depop, Vinted, Mercari, Poshmark,
-Grailed, Discogs, Reverb and eBay, through [Exa](https://exa.ai)'s web search
-with your own `EXA_API_KEY`. Without the flag Exa is never called. It costs
-money per search ($4 per 1,000 when this was written), and its
-[terms](https://exa.ai/assets/Exa_Labs_Terms_of_Service.pdf) are yours to check.
-You get titles and links only: Portage doesn't ask Exa for the page text and
-never opens the listing, so there's no price, links can be stale, and a one-off
-item may already be sold. These offers are marked `unverified`.
+Grailed, Discogs, Reverb and eBay through a web search you have a key for:
+[Exa](https://exa.ai) (`EXA_API_KEY`), Brave (`BRAVE_SEARCH_API_KEY`) or Google
+(`GOOGLE_CSE_KEY` and `GOOGLE_CSE_CX`), tried in that order until one finds
+something. Exa is only used with this flag, and covers every eBay and Vinted
+country; Brave and Google look at ebay.com and vinted.com only. Your Google
+engine has to be set to search the whole web or these sites. Google closed this
+API to new customers and
+[ends it on 2027-01-01](https://developers.google.com/custom-search/v1/overview).
+Searches can cost money, and each service's terms are yours to check: Brave's
+[terms](https://api-dashboard.search.brave.com/terms-of-service) limit storing
+results, and Portage keeps a search's titles and links in `~/.portage/history.json`
+until you run `portage history clear`.
+You get titles and links only: Portage never opens the listing, so there's no
+price, links can be stale, and a one-off item may already be sold. These offers
+are marked `unverified`.
+
+**Cached prices.** A saved offer whose price is over six hours old is shown as a
+cached price in `portage pick`, and has `price_cached: true` in JSON. Search
+again to refresh it.
 
 ### The `portage setup` wizard
 
@@ -1223,7 +1235,7 @@ already refuses to commit against a merchant.
 | Index | `~/.portage/index/` (your own `portage index build`) plus the repo's published known-stores list | Ranked between Allowlist and DuckDuckGo. Sits out entirely until an index actually exists — a fresh install's behavior is unchanged. Also matches a query against an indexed *product* by name or GTIN, not just a store. |
 | DuckDuckGo | none | The [Instant Answer API](https://api.duckduckgo.com/api). Answers *entity* queries, not web queries: `burton snowboards` resolves to burton.com, `snowboard` resolves to nothing. |
 | Brave | `BRAVE_SEARCH_API_KEY` | Real web results. Set this up if you want open-ended queries to work. |
-| Google | `GOOGLE_CSE_KEY` + `GOOGLE_CSE_CX` | Programmable Search JSON API. |
+| Google | `GOOGLE_CSE_KEY` + `GOOGLE_CSE_CX` | Programmable Search JSON API. Closed to new customers; Google ends it on 2027-01-01. |
 
 Backends that have no credentials sit out; DuckDuckGo is the keyless default
 because it's the only no-key engine with a real API, and its narrowness is the

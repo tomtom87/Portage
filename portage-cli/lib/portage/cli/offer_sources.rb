@@ -476,53 +476,84 @@ module Portage
       end
 
       # Secondhand listings on the marketplaces with no API Portage can use,
-      # found through Exa's web search (https://exa.ai/docs/reference/search).
-      # Only `find --secondhand` runs it: it costs the user money per search,
-      # and one-off used items are noise in a search for something new.
+      # found through whichever web search the user has a key for. Only
+      # `find --secondhand` runs it: a search costs the user money, and one-off
+      # used items are noise in a search for something new.
       #
-      # Takes only each result's title and URL, and never asks for `contents`:
-      # that would be the listing page, scraped by someone else. So there is
-      # no price, and nothing says the item is still for sale (`unverified`).
-      class ExaMarketplaces
-        ENDPOINT = "https://api.exa.ai/search".freeze
-        TIMEOUT = 5
-        # One price covers up to 10 results.
-        RESULTS = 10
+      # Takes only each result's title and URL, never the listing page. So there
+      # is no price, and nothing says the item is still for sale (`unverified`).
+      class Secondhand
+        KEYS = "BRAVE_SEARCH_API_KEY, EXA_API_KEY, or GOOGLE_CSE_KEY and GOOGLE_CSE_CX".freeze
         HOSTS = (RESALE_HANDOFF_HOSTS + RETAIL_HANDOFF_HOSTS.grep(/\Aebay\./)).freeze
-        # Exa's docs don't say whether a bare host covers its subdomains
-        # (newyork.craigslist.org), so ask for both. The rest of Facebook
-        # isn't a marketplace.
-        INCLUDE_DOMAINS = ((HOSTS - %w[facebook.com]).flat_map { |host| [host, "*.#{host}"] } +
-                           %w[facebook.com/marketplace www.facebook.com/marketplace]).freeze
+        # For Brave and Google, which take sites inside the query. Neither
+        # documents joining them with OR in its API, so #offer checks every host.
+        # ponytail: one site per marketplace to keep the query short, so other
+        # eBay and Vinted countries need Exa; pick by ship country if asked for.
+        SITES = "(#{%w[craigslist.org facebook.com/marketplace depop.com vinted.com mercari.com poshmark.com grailed.com
+                       discogs.com reverb.com ebay.com].map { |site| "site:#{site}" }.join(' OR ')})".freeze
 
-        def initialize(api_key: ENV.fetch("EXA_API_KEY", nil))
-          @api_key = api_key
+        # Exa's web search (https://exa.ai/docs/reference/search), which takes
+        # sites as a list. Never asks for `contents`: that would be the listing
+        # page, scraped by someone else.
+        class Exa
+          ENDPOINT = "https://api.exa.ai/search".freeze
+          # Exa's docs don't say whether a bare host covers its subdomains
+          # (newyork.craigslist.org), so ask for both. The rest of Facebook
+          # isn't a marketplace.
+          INCLUDE_DOMAINS = ((HOSTS - %w[facebook.com]).flat_map { |host| [host, "*.#{host}"] } +
+                             %w[facebook.com/marketplace www.facebook.com/marketplace]).freeze
+
+          def initialize(api_key: ENV.fetch("EXA_API_KEY", nil))
+            @api_key = api_key
+          end
+
+          def available? = !@api_key.to_s.empty?
+
+          def results(query, limit: 10)
+            data = SearchBackends.post_json(URI.parse(ENDPOINT), headers: { "x-api-key" => @api_key },
+                                                                 body: { query: query, type: "lite", numResults: limit,
+                                                                         includeDomains: INCLUDE_DOMAINS })
+            Array(data && data["results"]).map { |r| { title: r["title"], url: r["url"] } }
+          end
         end
 
-        def name = "exa_marketplaces"
-        def available? = !@api_key.to_s.empty?
+        # Exa first: its key is only ever set for this.
+        def initialize(exa: Exa.new, engines: [SearchBackends::Brave.new, SearchBackends::GoogleCse.new])
+          @searches = [[exa, ""], *engines.map do |engine|
+            [engine, " #{SITES}"]
+          end].select { |engine, _| engine.available? }
+        end
 
+        def name = "secondhand"
+        def available? = @searches.any?
+
+        # The first search that finds something answers, so one that fails or
+        # comes back empty doesn't hide the next.
         def offers(query, **)
-          return [] unless available?
-
-          data = Timeout.timeout(TIMEOUT) do
-            SearchBackends.post_json(URI.parse(ENDPOINT), headers: { "x-api-key" => @api_key },
-                                                          body: { query: query, type: "lite", numResults: RESULTS,
-                                                                  includeDomains: INCLUDE_DOMAINS })
+          @searches.each do |engine, sites|
+            found = engine.results("#{query}#{sites}").filter_map { |result| offer(result) }
+            return found if found.any?
+          rescue StandardError
+            next
           end
-          Array(data && data["results"]).filter_map { |result| offer(result) }
-        rescue StandardError
           []
         end
 
         private
 
         def offer(result)
-          origin = OfferSources.origin_of(result["url"])
-          return nil unless origin && HandoffOnly.matches_any?(URI.parse(origin).host, HOSTS)
+          origin = OfferSources.origin_of(result[:url])
+          return nil unless origin && marketplace?(URI.parse(result[:url]))
 
-          { store: origin, source: name, checkout: false, product_id: nil, title: result["title"],
-            amount: nil, currency: nil, url: result["url"], unverified: true }
+          { store: origin, source: name, checkout: false, product_id: nil,
+            title: result[:title].to_s.gsub(/<[^>]*>/, ""), amount: nil, currency: nil,
+            url: result[:url], unverified: true }
+        end
+
+        def marketplace?(uri)
+          return uri.path.start_with?("/marketplace") if HandoffOnly.matches_any?(uri.host, %w[facebook.com])
+
+          HandoffOnly.matches_any?(uri.host, HOSTS)
         end
       end
     end

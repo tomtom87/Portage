@@ -498,20 +498,25 @@ module Portage
         def available? = !@api_key.to_s.empty?
 
         def search(query, limit: 10)
+          urls = results(query, limit: limit).map { |r| r[:url] }
+          urls.select { |u| SearchBackends.store_candidate?(u) }.first(limit)
+        end
+
+        # @return [Array<Hash>] every result (title:, url:), unfiltered.
+        def results(query, limit: 10)
           data = SearchBackends.get_json(
             URI.parse(ENDPOINT),
             params: { q: query, count: limit },
             headers: { "Accept" => "application/json", "X-Subscription-Token" => @api_key }
           )
-          return [] unless data
-
-          Array(data.dig("web", "results")).map { |r| r["url"] }.compact
-                                           .select { |u| SearchBackends.store_candidate?(u) }.first(limit)
+          Array(data&.dig("web", "results")).filter_map { |r| r["url"] && { title: r["title"], url: r["url"] } }
         end
       end
 
       # Google Programmable Search (Custom Search JSON API) — needs
       # GOOGLE_CSE_KEY and GOOGLE_CSE_CX. The documented API, not the SERP.
+      # Google closed it to new customers and ends it for the rest on
+      # 2027-01-01 (https://developers.google.com/custom-search/v1/overview).
       class GoogleCse
         ENDPOINT = "https://www.googleapis.com/customsearch/v1".freeze
 
@@ -525,14 +530,17 @@ module Portage
         def available? = !@api_key.to_s.empty? && !@cx.to_s.empty?
 
         def search(query, limit: 10)
+          urls = results(query, limit: limit).map { |r| r[:url] }
+          urls.select { |u| SearchBackends.store_candidate?(u) }.first(limit)
+        end
+
+        # @return [Array<Hash>] every result (title:, url:), unfiltered.
+        def results(query, limit: 10)
           data = SearchBackends.get_json(
             URI.parse(ENDPOINT),
             params: { key: @api_key, cx: @cx, q: query, num: [limit, 10].min }
           )
-          return [] unless data
-
-          Array(data["items"]).map { |i| i["link"] }.compact
-                              .select { |u| SearchBackends.store_candidate?(u) }.first(limit)
+          Array(data && data["items"]).filter_map { |i| i["link"] && { title: i["title"], url: i["link"] } }
         end
       end
     end

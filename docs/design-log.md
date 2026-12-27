@@ -4577,10 +4577,13 @@ eBay and Best Buy, and `HandoffHost.restricted?` is the only place that decides.
 still got a UCP probe. The list isn't in `HandoffOnly::DEFAULT_HOSTS`, because
 `amazon?` reads that one.
 
-`find --secondhand` finds listings through Exa. It's a flag and not a source
+`find --secondhand` finds listings through Exa, Brave or Google, whichever has a
+key. Exa takes a list of sites. Brave and Google get `site:` terms joined with
+OR inside the query, which neither documents for its API, so every result's host
+is checked too. Google ends its API on 2027-01-01. It's a flag and not a source
 that wakes up with its key, because each search costs money and one-off used
 items are noise next to new goods. It keeps the title and URL and never sends
-`contents`: page text would be the scraped listing we don't fetch ourselves. So
+Exa `contents`: page text would be the scraped listing we don't fetch ourselves. So
 there is no price, and `unverified` says so all the way into `pick`.
 
 Two planned sources weren't built, because of their terms and because Portage
@@ -4598,6 +4601,8 @@ search engine's extracts and other projects' notes.
   not go into an AI tool without written consent. Whether Browse is one of those
   isn't clear.
 
-The eBay source from Phase 7 has the same storage problem and is unchanged here.
-Dropping prices from saved offers after six hours would settle the first point
-for both. The AI question needs an answer from eBay and Discogs.
+The eBay source from Phase 7 saves prices too. A saved price over six hours old,
+from any store, is now marked `price_cached` and shown as a cached price that
+needs a new search. The owner chose a label over hiding the price. It still shows
+the old number, so it may not meet eBay's wording. The AI question needs an
+answer from eBay and Discogs.

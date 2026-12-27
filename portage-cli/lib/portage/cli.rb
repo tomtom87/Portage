@@ -193,11 +193,12 @@ module Portage
     def self.search_stores(options)
       return Find.new(**options).call unless options.delete(:secondhand) && !options[:store]
 
-      exa = OfferSources::ExaMarketplaces.new
-      report = Find.new(**options, offer_sources: OfferSources.default + [exa]).call
-      return report if exa.available?
+      secondhand = OfferSources::Secondhand.new
+      report = Find.new(**options, offer_sources: OfferSources.default + [secondhand]).call
+      return report if secondhand.available?
 
-      report.merge(message: "#{report[:message]} Set EXA_API_KEY to search resale marketplaces too.")
+      report.merge(message: "#{report[:message]} Set #{OfferSources::Secondhand::KEYS} " \
+                            "to search resale marketplaces too.")
     end
 
     # @return [Hash, nil] the saved search entry.
@@ -241,7 +242,9 @@ module Portage
         parser.on("--store URL", "Search only this store's catalogue, live and read-only (http/https)") do |v|
           opts[:store] = v
         end
-        parser.on("--secondhand", "Also search resale marketplaces (needs EXA_API_KEY)") { opts[:secondhand] = true }
+        parser.on("--secondhand", "Also search resale marketplaces (needs a Brave, Google or Exa key)") do
+          opts[:secondhand] = true
+        end
         parser.on("--limit N", Integer) { |v| opts[:limit] = v }
         parser.on("--max-price N", Float) { |v| opts[:max_price] = to_minor_units(v) }
         parser.on("--json") { opts[:json] = true }
