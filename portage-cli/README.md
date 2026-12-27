@@ -977,8 +977,8 @@ purchase completes, and on every dry run:
 
 It gets a JSON checkout summary on stdin (never your address, contact details
 or payment token). Exit `0` passes; anything else, a timeout included, holds
-the purchase. A check can only add a stop. Portage ships none. The contract is
-in `docs/api/cli-json.md`, "checks".
+the purchase. A check can only add a stop. Portage ships none. The contract,
+and a list of checks other people have written, is in `docs/api/cli-json.md`, "checks".
 
 Every `portage buy` report carries an `outcome`, so a script or agent loop
 can branch on data rather than on the message text. The text output leads

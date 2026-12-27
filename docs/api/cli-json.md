@@ -319,7 +319,7 @@ Never sent: the payment token, the shipping address, the buyer's name, phone or 
 
 ### checks
 
-Third-party checks you opt into. Any executable works; Portage ships none and recommends none. In `~/.portage/config.json`:
+Third-party checks you opt into. Any executable works; Portage ships none and recommends none; some that others have written are under [community checks](#community-checks). In `~/.portage/config.json`:
 
 ```json
 {
@@ -341,6 +341,16 @@ To write one:
 Checks run in config order, after every built-in gate, and stop at the first hold. They can only add a stop, never approve anything. The reason is the check's own text, so treat it as untrusted data.
 
 On a `--dry-run`, a hold doesn't change the outcome. The report carries `check_held: true` and a warning. Most purchases end in a hand-off the store asks for (`requires_escalation`, `no_payment_token`) before the real run reaches the checks, so for those the dry run is where a hold shows up. A checkout with a mismatch isn't sent, and a WebMCP preset's dry run builds no cart, so it runs no checks.
+
+#### Community checks
+
+Written and run by other people. Being listed means we ran that version through the hook and it kept to the contract above. It isn't an endorsement, and a pass never means a store is safe. Read the code before you approve it, and install the linked commit rather than a branch, so you run what you read.
+
+| Check | What it does | What it sends, and to whom | Good to know |
+|---|---|---|---|
+| [AIddit](https://github.com/code-whiterabbit/aiddit-oss/tree/302122020a76b159c03a78cf4a99724208e3ae9f/adapters/portage) (MIT, one Ruby file) | Holds if the store's address is on a public scam or phishing report list, or was registered under 90 days ago. Korean stores are checked against the government seller filing instead. | The store's host name, to the AIddit team's own service, whose server code isn't public. | Holds when a lookup fails. Also holds addresses with no public registration date (such as `.io`, `.de` and `myshopify.com`) unless you add `--allow-no-date`. Tested 2026-12-27. |
+
+To list one, open an issue with a link to the code, its licence, what it sends and to whom, and whether you run the service behind it.
 
 Source: `cli/decisions.rb`, `cli/checks.rb`, `cli/confidence_check.rb`, `cli/confidence_state.rb`, `portage-ucp/lib/portage/ucp/policy_guard.rb`, `portage-ucp/lib/portage/ucp/support/escalation.rb`
 
