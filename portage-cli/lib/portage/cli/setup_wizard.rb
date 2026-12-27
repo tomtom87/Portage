@@ -2,6 +2,7 @@ require_relative "setup_wizard/prompt"
 require_relative "setup_wizard/steps/shipping"
 require_relative "setup_wizard/steps/search_keys"
 require_relative "setup_wizard/steps/retailer_keys"
+require_relative "setup_wizard/steps/store_checks"
 require_relative "setup_wizard/steps/agent_profile"
 require_relative "setup_wizard/steps/browser_import"
 require_relative "setup_wizard/steps/index_build"
@@ -34,14 +35,14 @@ module Portage
       INTRO = <<~TEXT.freeze
         Portage setup
 
-        Walks through shipping, search, your agent profile, browser import,
-        the local store index, spending caps and hand-off. Every step can
+        Walks through shipping, search, store checks, your agent profile,
+        browser import, the local store index, spending caps and hand-off. Every step can
         be skipped, and this re-runs cleanly at any time — nothing you
         already have set is cleared just by pressing Enter.
       TEXT
 
-      STEPS = [Steps::Shipping, Steps::SearchKeys, Steps::RetailerKeys, Steps::AgentProfile, Steps::BrowserImport,
-               Steps::IndexBuild, Steps::Policy, Steps::Handoff].freeze
+      STEPS = [Steps::Shipping, Steps::SearchKeys, Steps::RetailerKeys, Steps::StoreChecks, Steps::AgentProfile,
+               Steps::BrowserImport, Steps::IndexBuild, Steps::Policy, Steps::Handoff].freeze
 
       def initialize(input: $stdin, output: $stdout)
         @prompt = Prompt.new(input: input, output: output)

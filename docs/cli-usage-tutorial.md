@@ -263,7 +263,7 @@ reference § Browser import](cli-reference.md#browser-import-tier-a).
 
 On a real terminal, `portage setup` walks through the steps above
 interactively — shipping address, search API keys, retailer offer source
-keys, the agent profile, browser import, index build, spending caps and
+keys, store check keys, the agent profile, browser import, index build, spending caps and
 hand-off target — one skippable step at a time, never echoing a secret
 back:
 

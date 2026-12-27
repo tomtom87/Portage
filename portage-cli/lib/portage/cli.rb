@@ -37,6 +37,7 @@ require_relative "cli/handoff_reconciler"
 require_relative "cli/handoff_waiter"
 require_relative "cli/reconcile_notifier"
 require_relative "cli/reconcile_notify"
+require_relative "cli/store_signals"
 require_relative "cli/generate/adapter"
 require_relative "cli/generate/agent_profile"
 
@@ -295,6 +296,7 @@ module Portage
       return 1 unless apply_proxy_settings(opts[:proxy])
 
       report = Check.new(opts[:url]).call
+      report = report.merge(store_signals: StoreSignals.call(report[:url], visit: !report[:handoff_only]))
       puts opts[:json] ? JSON.pretty_generate(report) : format_check(report)
       Check::USABLE_VERDICTS.include?(report[:verdict]) ? 0 : 1
     end
@@ -324,11 +326,30 @@ module Portage
       lines << "  platform: #{report[:platform]}" if report[:platform]
       lines << "  webmcp: #{report[:webmcp][:status]}#{" (#{report[:webmcp][:reason]})" if report[:webmcp][:reason]}"
       lines << "  next: #{report[:next_step]}"
-      if Check.advertises?(report[:native_ucp], Ask::ASK_CAP)
-        lines << "  ask: available (portage ask #{report[:url]} \"...\")"
-      end
+      lines.concat(format_store_signals(report[:store_signals]))
+      lines.concat(format_ask_hint(report))
       lines << "  index: `#{report[:index_hint]}` adds its catalogue to your local index" if report[:index_hint]
       lines.join("\n")
+    end
+
+    def self.format_ask_hint(report)
+      return [] unless Check.advertises?(report[:native_ucp], Ask::ASK_CAP)
+
+      ["  ask: available (portage ask #{report[:url]} \"...\")"]
+    end
+
+    def self.format_store_signals(signals)
+      return [] unless signals
+
+      reviews = signals[:reviews]
+      lines = []
+      lines << "  registered: #{signals[:registered_on]}" if signals[:registered_on]
+      lines << "  reviews: #{reviews[:average]} out of 5 on Trustpilot (#{reviews[:count]})" if reviews[:average]
+      lines << "  returns: #{signals[:returns_url]}" if signals[:returns_url]
+      if signals[:buyer_protection].any?
+        lines << "  offers: #{signals[:buyer_protection].join(', ')} (its buyer protection only covers paying with it)"
+      end
+      lines + signals[:notes].map { |note| "  note: #{note}" }
     end
 
     # --- compare ---
@@ -596,10 +617,14 @@ module Portage
       end
       return report unless report[:outcome] == "dry_run"
 
+      save_quote(report.merge(store_signals: StoreSignals.call(report[:url])), parsed, options)
+    end
+
+    def self.save_quote(report, parsed, options)
       saved = Quotes.new.create(offer_ref: parsed[:offer_ref], store: report[:url],
                                 product_id: options[:product_id], query: options[:query], qty: options[:qty],
                                 total: report_total(report), currency: report[:currency],
-                                **quote_page(report, parsed))
+                                store_notes: report[:store_signals][:notes], **quote_page(report, parsed))
       saved ? report.merge(quote_id: saved["quote_id"]) : report
     end
 
@@ -1917,7 +1942,8 @@ module Portage
     end
 
     def self.format_quote(report)
-      lines = report[:quote_id] ? ["  quote: #{report[:quote_id]}"] : []
+      lines = format_store_signals(report[:store_signals])
+      lines << "  quote: #{report[:quote_id]}" if report[:quote_id]
       lines << "  approve: #{approval_line(report[:summary])}" if report[:summary]
       lines
     end

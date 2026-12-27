@@ -517,7 +517,9 @@ RSpec.describe Portage::Cli do
 
         out = json_of { described_class.run(%w[buy shop.example --query cold --dry-run --json]) }
 
-        expect(quotes.find(out[:quote_id])).to include("offer_ref" => nil, "query" => "cold", "qty" => 1)
+        expect(quotes.find(out[:quote_id])).to include("offer_ref" => nil, "query" => "cold", "qty" => 1,
+                                                       "store_notes" => out[:store_signals][:notes])
+        expect(out[:store_signals][:notes]).to include(/haven't bought/)
       end
 
       it "prints the quote in plain output too" do
@@ -526,6 +528,7 @@ RSpec.describe Portage::Cli do
         text = capture_stdout { described_class.run(%w[buy shop.example --query cold --dry-run]) }
 
         expect(text).to match(/quote: qt_[0-9a-f]{12}/)
+        expect(text).to include("returns: https://shop.example/returns", "note: You haven't bought from shop.example")
       end
 
       it "saves no quote for a run that isn't a dry run" do

@@ -38,6 +38,17 @@ RSpec.describe Portage::Cli::Approve do
     expect(@quotes.find(quote["quote_id"])).to include("approved" => true, "approved_by" => "person")
   end
 
+  it "shows the person the store notes saved with the quote" do
+    terminal = FakeTerminal.new("yes")
+    noted = @quotes.create(store: "https://shop.example", product_id: "p1", qty: 1, total: 1999, currency: "GBP",
+                           store_notes: ["This domain was registered 12 days ago."])
+    prompt = Portage::Cli::HumanPrompt.new(via: "tty", terminal: terminal)
+    allow(prompt).to receive(:say).and_call_original
+    described_class.new(quote_id: noted["quote_id"], prompt: prompt, quotes: @quotes, history: @history).call
+
+    expect(prompt).to have_received(:say).with("  note: This domain was registered 12 days ago.")
+  end
+
   it "cancels on anything but yes" do
     expect(approve("")[:outcome]).to eq("cancelled")
     expect(@quotes.find(quote["quote_id"])).to include("approved" => false)

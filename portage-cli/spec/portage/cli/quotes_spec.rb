@@ -20,7 +20,7 @@ RSpec.describe Portage::Cli::Quotes do
     expect(quotes.find(quote["quote_id"])).to eq(
       "quote_id" => quote["quote_id"], "offer_ref" => "of_aaaaaa", "store" => "https://shop.example",
       "product_id" => "p1", "query" => "cold", "qty" => 2, "total" => 4800, "currency" => "USD",
-      "title" => nil, "url" => nil, "created_at" => 1_700_000_000, "approved" => false
+      "title" => nil, "url" => nil, "store_notes" => [], "created_at" => 1_700_000_000, "approved" => false
     )
     expect(File).to exist(File.join(@dir, "#{quote['quote_id']}.json"))
   end

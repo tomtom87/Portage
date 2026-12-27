@@ -202,6 +202,12 @@ RSpec.describe Portage::Cli::Doctor do
       { "BRAVE_SEARCH_API_KEY" => nil, "GOOGLE_CSE_KEY" => nil, "GOOGLE_CSE_CX" => nil, "PORTAGE_STORES" => nil }
     end
 
+    it "tells the agent about the store checks, and which optional keys are missing" do
+      finding = described_class.new.call.find { |f| f.check == "store_checks" }
+
+      expect(finding).to have_attributes(level: "info", message: /store_signals.*TRUSTPILOT_API_KEY/)
+    end
+
     it "says whether connections use post-quantum key exchange" do
       finding = -> { described_class.new.call.find { |f| f.check == "post_quantum" } }
       expect(finding.call.details[:supported]).to be(true).or be(false)

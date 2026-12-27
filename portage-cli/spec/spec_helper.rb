@@ -160,6 +160,17 @@ RSpec.configure do |config|
       original.call(**kwargs)
     end
 
+    # StoreSignals.call — every CLI `check` and dry run looks the store up
+    # with its registry and loads its homepage. store_signals_spec.rb builds
+    # its own with .new; everything else gets this.
+    allow(Portage::Cli::StoreSignals).to receive(:call).and_return(
+      bought_before: false, lookalike_of: nil, registration: "confirmed", registered_on: "2002-01-09",
+      reviews: { status: "not_configured" }, safe_browsing: "not_configured",
+      payee: { status: "same" }, homepage: "read",
+      returns_url: "https://shop.example/returns", buyer_protection: ["PayPal"], outdated_software: [],
+      notes: ["You haven't bought from shop.example through Portage before."]
+    )
+
     # HumanPrompt (docs/plans/human-pick-and-approve.md Phase 2) — no spec
     # ever opens the real /dev/tty: by default there's "no controlling
     # terminal", so `--via auto` resolves to `agent` and `--via tty` fails

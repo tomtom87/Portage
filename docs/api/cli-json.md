@@ -216,6 +216,7 @@ Checkout reports (those that created a checkout) add:
 | `reconcile` | object | Only with `--wait`. See [buy --wait](#buy-wait-ndjson-stream). |
 | `checkout_mismatch` | boolean | Only on `dry_run`, and only `true`: `warnings` holds a mismatch, so a real run of this checkout stops with `checkout_mismatch`. |
 | `handoff_expected` | boolean | Only on `dry_run`, and only `true`: the store escalates this checkout, so a real run hands it off to the shopper (`requires_escalation`) instead of paying. |
+| `store_signals` | object | Only on a priced `dry_run` (and the `needs_approval` made from one). See [Store signals](#store-signals). |
 | `quote_id` | string | On `dry_run` (and `needs_approval`, `quote_changed`): the saved [quote](#quotes). Omitted if it couldn't be saved. |
 | `quoted_total`, `quoted_currency`, `current_total`, `current_currency` | integer, string | Only on `quote_changed`. Totals in minor units. |
 | `summary` | object | Only on `needs_approval`. See [needs_approval](#needs_approval). |
@@ -473,7 +474,7 @@ Returned by `buy` when a real run (`--yes`, no `--dry-run`) isn't approved enoug
 
 A `--dry-run` that priced a checkout saves a quote to `~/.portage/quotes/QUOTE_ID.json` and reports its `quote_id` (`qt_` and 12 hex digits). `buy --quote QUOTE_ID --yes` buys exactly it: the real run is capped at the quoted total and currency, and refuses with `quote_changed` if the checkout costs more. A quote saved without a total (a WebMCP preset dry run has none) caps nothing, so its run always refuses with `quote_changed`. Quotes never expire. Each is used once: it is spent by a `purchased` outcome or any hand-off. A `quote_changed`, `needs_approval` or error leaves it usable.
 
-The file's fields (the format is private and may change): `quote_id`, `offer_ref`, `store`, `product_id`, `query`, `qty`, `total`, `currency`, `title`, `url`, `created_at`, `approved` (boolean), and, once approved, `approved_by` (`person` or `agent_relayed`) and `approved_at`; and `used_at` once spent. A relayed yes never downgrades a quote the person already approved.
+The file's fields (the format is private and may change): `quote_id`, `offer_ref`, `store`, `product_id`, `query`, `qty`, `total`, `currency`, `title`, `url`, `store_notes`, `created_at`, `approved` (boolean), and, once approved, `approved_by` (`person` or `agent_relayed`) and `approved_at`; and `used_at` once spent. A relayed yes never downgrades a quote the person already approved.
 
 ### Recording
 
@@ -556,11 +557,34 @@ Reports whether Portage can buy from a store and how. The scheme defaults to `ht
 | `webmcp` | object | `status` (`available`, `none`, `skipped`, `error`), `tools` (names) and `reason`. |
 | `verdict` | string | `automated`, `browse_only`, `webmcp`, `handoff` or `unsupported`. `browse_only`: native UCP without both cart and checkout. |
 | `next_step` | string | What to do, in plain English. |
+| `store_signals` | object | What is known about the store itself. See [Store signals](#store-signals). |
 | `index_hint` | string | Present only for a Shopify or native-UCP store: the `portage index add ORIGIN --crawl` command that would add its catalogue to your local index. `check` never runs it. |
 
 The text output adds an `ask: available (portage ask URL "...")` line when the manifest advertises `dev.ucp.common.ask`. The JSON has no such field: the capability is in `native_ucp` already, and the verdict is unaffected.
 
 Verdicts follow the order `buy` uses: hand-off-only, then native UCP, then WebMCP, then a usable adapter. Source: `cli/check.rb`, `cli/check_next_step.rb`
+
+### Store signals
+
+`check` and a priced `buy --dry-run` report on the store itself in `store_signals`. It is advice: nothing in it holds or blocks a purchase, no field proves a store is good or bad, and an empty `notes` never means "safe". The notes are saved with the quote, so `portage approve` shows them to the person at the terminal.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `notes` | array of strings | What's worth telling the shopper, in plain English, most serious first. |
+| `bought_before` | boolean | Portage completed a purchase at this host. From `~/.portage` only. |
+| `lookalike_of` | string or null | A store you've bought from whose name is one or two letters away. |
+| `registration`, `registered_on` | string, date or null | `confirmed` with the date, `not_published` (the ending, such as `.io` or `.de`, has no public registry lookup), `shared_host` (a shop on a platform's address, such as `myshopify.com`) or `failed`. Under 90 days gets a note. |
+| `payee` | object | `status`: `first_seen`, `same`, `changed`, `unknown` (no UCP manifest) or `missing` (none this time, though there was one before). It compares the checkout server and the shop and gateway account ids in the store's manifest with the last look, kept in `~/.portage/store-payees.json`. `changed` carries `changes[]` (`what`, `was`, `now`) and is repeated for 30 days. |
+| `homepage` | string | `read`, `failed`, `skipped` (hand-off-only host) or `untrusted` (its https certificate failed). The next three fields say nothing unless it is `read`. |
+| `returns_url` | string or null | The returns or refund page the homepage links to. |
+| `buyer_protection` | array | `PayPal`, `Klarna` or `Amazon Pay`, when the homepage shows them. Their protection covers only what is paid through them. Many stores show them only at checkout, so empty means nothing. |
+| `outdated_software` | array | A PHP or WordPress version the page announces that php.net or wordpress.org lists as out of support or insecure. |
+| `reviews` | object | `status`: `found`, `none`, `failed` or `not_configured`. When found: `average` (out of 5), `count` and `one_star_percent`, from Trustpilot. An average under 2.5, or 40% one-star, over at least 10 reviews gets a note. |
+| `safe_browsing` | string | `listed`, `not_listed`, `failed` or `not_configured`: Google's list of suspected phishing and malware sites. |
+
+**What is sent, and to whom.** The store's host name goes to the registry that runs its ending and, only if you set their keys, to Trustpilot and Google. The store gets ordinary page loads. Nothing about you or the order is sent. Versions are checked by downloading php.net's and wordpress.org's public lists, without naming the store.
+
+Source: `cli/store_signals.rb`, `cli/store_notes.rb`
 
 ## pick
 
@@ -1047,6 +1071,8 @@ Source: `portage-cli/exe/portage`, `cli/dot_env.rb`, `cli/setting.rb`
 | `PORTAGE_USER_AGENT` | Outbound `User-Agent`. A value with a newline is a `doctor` warning. |
 | `PORTAGE_STORES` | Comma-separated extra stores for `find`. |
 | `BRAVE_SEARCH_API_KEY`, `GOOGLE_CSE_KEY` + `GOOGLE_CSE_CX` | Real web search for `find` and `buy` without a URL. |
+| `TRUSTPILOT_API_KEY` | Optional. Adds the store's Trustpilot rating to [store signals](#store-signals). |
+| `GOOGLE_SAFE_BROWSING_API_KEY` | Optional. Adds Google's list of suspected dangerous sites to store signals. Google's terms allow non-commercial use only. |
 | `PORTAGE_PROXY`, `PORTAGE_PROXY_MODE`, `PORTAGE_PROXY_HEADERS`, `PORTAGE_NO_PROXY`, `PORTAGE_PROXY_CA` | Proxy settings. See the [CLI reference](../cli-reference.md). |
 
 Each of the handoff, notify, wait, reconcile and WebMCP settings also has a `~/.portage/config.json` key. The order is flag, then env var, then config.

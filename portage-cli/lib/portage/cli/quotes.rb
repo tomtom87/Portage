@@ -29,10 +29,12 @@ module Portage
       # @return [Hash, nil] the saved quote (string keys, `quote_id` set), or
       #   nil when it couldn't be written — a quote that can't be saved just
       #   isn't offered, never a failed dry run.
-      def create(store:, product_id:, qty:, total:, currency:, query: nil, offer_ref: nil, title: nil, url: nil)
+      def create(store:, product_id:, qty:, total:, currency:, query: nil, offer_ref: nil, title: nil, url: nil,
+                 store_notes: [])
         quote = { "quote_id" => "qt_#{SecureRandom.hex(6)}", "offer_ref" => offer_ref, "store" => store,
                   "product_id" => product_id, "query" => query, "qty" => qty, "total" => total,
-                  "currency" => currency, "title" => title, "url" => url, "created_at" => @now,
+                  "currency" => currency, "title" => title, "url" => url, "store_notes" => store_notes,
+                  "created_at" => @now,
                   "approved" => false }
         write(quote)
       end

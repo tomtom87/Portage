@@ -23,6 +23,12 @@ metadata:
       - name: GOOGLE_CSE_CX
         required: false
         description: "Google Programmable Search engine id, used with GOOGLE_CSE_KEY. The user sets it in `~/.portage/.env`; only portage reads it, and the agent never reads or prints its value."
+      - name: TRUSTPILOT_API_KEY
+        required: false
+        description: "Trustpilot API key, for a store's rating in portage check and dry runs. The user sets it in `~/.portage/.env` themselves, never in chat; only portage reads it, and the agent never reads or prints its value."
+      - name: GOOGLE_SAFE_BROWSING_API_KEY
+        required: false
+        description: "Google Safe Browsing API key, for Google's list of suspected dangerous sites in portage check and dry runs. The user sets it in `~/.portage/.env` themselves, never in chat; only portage reads it, and the agent never reads or prints its value."
       - name: WALMART_AFFILIATE_API_KEY
         required: false
         description: "Walmart Affiliate API key, for Walmart offers in portage find. The user sets it in `~/.portage/.env` themselves, never in chat; only portage reads it, and the agent never reads or prints its value."
@@ -119,6 +125,7 @@ Only these. Each one reads, or saves only Portage's own local search history:
 | Platform | `check`'s `platform` (for example Shopify), or the index entry's `platform` |
 | What the store supports | `check`'s `native_ucp` (the store's own `/.well-known/ucp` manifest): its `capabilities` keys, such as `dev.ucp.shopping.catalog`, `.cart` and `.checkout`. Or the index entry's `capabilities` (`catalog`, `cart`, `checkout`). WebMCP: `check`'s `webmcp.status` |
 | Business name, and any policy, shipping or returns links | Only if the manifest itself carries them, for example under `native_ucp.ucp.business` |
+| Domain age, returns page, reviews, warnings | `check`'s `store_signals`: give every line of `notes`, `returns_url` if there is one, and `reviews` (`average`, `count`) when its `status` is `found`. Missing on older installs |
 | When Portage last saw it | `portage index show --stores --json`: the entry's `last_verified` (unix seconds) and `sources`. `portage index search` hits carry `stores[].last_seen` |
 
 - Show only fields that exist in that output. Never invent, guess or fill in a store name, a policy, a shipping area, a returns window or a rating. If the user asks whether a store ships to them or what its returns policy is and none of this says, tell them Portage doesn't have it, and give them the store's own link to check.
