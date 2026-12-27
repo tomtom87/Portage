@@ -24,6 +24,7 @@ module Portage
         price = offer["amount"] ? Money.format_amount(offer["amount"], offer["currency"]) : "price n/a"
         parts = [offer["store"], offer["title"], price]
         parts << "browse only" if offer["checkout"] == false
+        parts << "unverified, may be sold" if offer["unverified"]
         parts.compact.join(" — ")
       end
 

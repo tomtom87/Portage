@@ -104,13 +104,15 @@ Source: `cli/human_prompt.rb`
 
 ## find
 
-`portage find --query "..." [--max-price N] [--limit N] --json`
+`portage find --query "..." [--secondhand] [--max-price N] [--limit N] --json`
 
 `portage find --store URL --query "..." [--max-price N] --json`
 
 Searches for stores that speak UCP, asks each what it stocks, and returns ranked offers. It never buys. It records a search in history.
 
 With `--store URL`, no search backend or retailer offer source runs. Only that one store's catalogue is searched, live and read-only (catalogue search only, never a cart or checkout), so it is the way to re-check an index hit's price and stock. The report has the same shape: `candidates` and `stores` hold that single origin (`source: "store"`), offers carry `offer_ref`, and `search_id` is saved, so `pick` and `buy --offer` work on them. `URL` must be http(s) (a bare host is read as https); anything else is a usage error (exit `1`, usage on stderr), as is a missing `--query`. A hand-off-only host is never fetched: it appears in `stores` with `handoff_only: true`, there are no offers, and `message` says so. A store that doesn't speak UCP gives no offers and a `message` saying so. Exit codes are unchanged: `0` with offers, `1` without.
+
+`--secondhand` also searches resale marketplaces (Craigslist, Facebook Marketplace, Depop, Vinted, Mercari, Poshmark, Grailed, Discogs, Reverb and eBay) through [Exa](https://exa.ai)'s web search, with your own `EXA_API_KEY`. Without the flag Exa is never called. Without the key, `message` says to set it. Its offers have `source: "exa_marketplaces"`, `unverified: true`, a title and a link, and no `amount`, `currency` or `product_id`. Portage never opens the listings, so a link can be stale and a one-off item may already be sold. `--max-price` can't filter them. `--secondhand` is ignored with `--store`.
 
 Source: `cli/find.rb` (`report`, `offer`, `store_summaries`), `cli.rb` (`run_find`)
 
@@ -133,11 +135,12 @@ Offer object:
 | `offer_ref` | string | A short id (`of_` and 6 hex digits), saved with the search. Pass it to `buy --offer` and `pick --choose`. |
 | `source` | string | Where the store came from: a search backend or offer source name (`duckduckgo`, `shopify_catalog`, ...). |
 | `checkout` | boolean or null | `true`: buyable through UCP. `false`: browse or hand-off only. `null`: unknown (seen on `shopify_catalog` offers). |
-| `product_id` | string | Pass this to `buy --product-id`. |
+| `product_id` | string or null | Pass this to `buy --product-id`. `null` on `exa_marketplaces` offers. |
 | `title` | string | Product title. |
 | `amount` | integer or null | Price in minor units. `null` when unpriced. |
 | `currency` | string or null | ISO currency code. |
 | `url` | string or null | Product page. |
+| `unverified` | boolean | Only on `exa_marketplaces` offers, always `true`: nobody has checked the listing's price or that it's still for sale. Saved into `history`. |
 | `product` | object | The store's UCP `Product` wire hash as served (`title`, `description`, `price_range`, `variants[]`, `options[]`, `handle`, `url`, ...), with `media` cut to the first image. Enough to draw a product card. Left out when the offer source holds no UCP product (the retailer APIs). Not saved into `history`. Its prices are the live ones the flat `amount` came from. |
 
 ```json
@@ -719,7 +722,7 @@ Purchase entry:
 | `message` | string | Report message. |
 | `at` | integer | Unix time. |
 
-Search entry: `query`, `url` (omitted for a cross-store `find`), `offer_count`, `message`, `at`. A search that kept offers also has `search_id` and `offers[]` (`offer_ref`, `store`, `product_id`, `title`, `amount`, `currency`, `url`, `checkout`, `found_at`, and `query` for a compare's offers). `compare` also records a search, with a `query` starting `compare:`.
+Search entry: `query`, `url` (omitted for a cross-store `find`), `offer_count`, `message`, `at`. A search that kept offers also has `search_id` and `offers[]` (`offer_ref`, `store`, `product_id`, `title`, `amount`, `currency`, `url`, `checkout`, `found_at`, `unverified` when true, and `query` for a compare's offers). `compare` also records a search, with a `query` starting `compare:`.
 
 "What did I buy" is the purchases whose `outcome` is `purchased`. Every other purchase still carries the `checkout_url`. A `buy` that ends in `no_match`, `browse_only`, `dead_end` or a store error has no checkout, so it is a search entry with no `outcome`. Both lists are capped at 200 entries. `history clear` prints text, not JSON.
 
@@ -1076,6 +1079,7 @@ Source: `portage-cli/exe/portage`, `cli/dot_env.rb`, `cli/setting.rb`
 | `PORTAGE_USER_AGENT` | Outbound `User-Agent`. A value with a newline is a `doctor` warning. |
 | `PORTAGE_STORES` | Comma-separated extra stores for `find`. |
 | `BRAVE_SEARCH_API_KEY`, `GOOGLE_CSE_KEY` + `GOOGLE_CSE_CX` | Real web search for `find` and `buy` without a URL. |
+| `EXA_API_KEY` | Optional. Resale marketplace links for `find --secondhand`. Exa charges per search. Check [its terms](https://exa.ai/assets/Exa_Labs_Terms_of_Service.pdf) before you use it. |
 | `TRUSTPILOT_API_KEY` | Optional. Adds the store's Trustpilot rating to [store signals](#store-signals). |
 | `GOOGLE_SAFE_BROWSING_API_KEY` | Optional. Adds Google's list of suspected dangerous sites to store signals. Google's terms allow non-commercial use only. |
 | `PORTAGE_PROXY`, `PORTAGE_PROXY_MODE`, `PORTAGE_PROXY_HEADERS`, `PORTAGE_NO_PROXY`, `PORTAGE_PROXY_CA` | Proxy settings. See the [CLI reference](../cli-reference.md). |

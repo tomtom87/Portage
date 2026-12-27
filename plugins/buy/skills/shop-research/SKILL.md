@@ -23,6 +23,9 @@ metadata:
       - name: GOOGLE_CSE_CX
         required: false
         description: "Google Programmable Search engine id, used with GOOGLE_CSE_KEY. The user sets it in `~/.portage/.env`; only portage reads it, and the agent never reads or prints its value."
+      - name: EXA_API_KEY
+        required: false
+        description: "Exa API key, for resale marketplace links in portage find --secondhand. The user sets it in `~/.portage/.env` themselves, never in chat; only portage reads it, and the agent never reads or prints its value."
       - name: TRUSTPILOT_API_KEY
         required: false
         description: "Trustpilot API key, for a store's rating in portage check and dry runs. The user sets it in `~/.portage/.env` themselves, never in chat; only portage reads it, and the agent never reads or prints its value."
@@ -91,6 +94,7 @@ Only these. Each one reads, or saves only Portage's own local search history:
 
 - DuckDuckGo needs no key but only resolves brand and entity queries ("burton snowboard"). Open-ended queries ("waterproof hiking boots") need `BRAVE_SEARCH_API_KEY`, or `GOOGLE_CSE_KEY` with `GOOGLE_CSE_CX`, in `~/.portage/.env`. **The user types keys in themselves. Never ask them to paste a key into chat.**
 - Retailer offer sources are optional official APIs that add offers from big retailers to `find`: `WALMART_AFFILIATE_API_KEY`, `EBAY_BROWSE_ACCESS_TOKEN` (with `EBAY_MARKETPLACE_ID`), `BESTBUY_API_KEY`, `ETSY_LISTINGS_API_KEY` and `AMAZON_CREATORS_ACCESS_TOKEN` (with `AMAZON_CREATORS_MARKETPLACE`). Same rule: the user sets them in `~/.portage/.env`, and you never read or print their values.
+- **Used, vintage or collectable items** (vinyl, trainers, instruments, furniture): add `--secondhand`. It finds listings on Craigslist, Facebook Marketplace, Depop, Vinted, Mercari, Poshmark, Grailed, Discogs, Reverb and eBay, and needs the user's own `EXA_API_KEY` (each search costs them a little, so use it only when they want secondhand). Those offers are links with `unverified: true` and no `amount`. Say that the price and condition (for a record, the media and sleeve grade) are on the listing and that it may already be sold. A price or bid in the title isn't a price to quote: an auction's current bid isn't what it will sell for. Never open these sites, buy, bid or message a seller there.
 
 **Showing offers as product cards.** When an offer has a `product` field, it is the store's own UCP product as served: `title`, `media[]` (first image only), `options[]` (for example Size: S, M, L), `variants[]`, `handle`, `url`. Together with the offer's `amount`, `currency` and `store`, that is a card. Show each offer as one:
 - Image (`product.media[0].url`), title, price, store host and a link (`url`).

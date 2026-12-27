@@ -311,3 +311,86 @@ RSpec.describe "retailer offer sources and the product field" do
     expect(offer.offers("tv").first).not_to have_key(:product)
   end
 end
+
+RSpec.describe Portage::Cli::OfferSources::ExaMarketplaces do
+  let(:results) do
+    [{ "title" => "Blue Note LP", "url" => "https://www.discogs.com/sell/item/1", "text" => "scraped", "score" => 1 },
+     { "title" => "Couch", "url" => "https://newyork.craigslist.org/1.html" },
+     { "title" => "Elsewhere", "url" => "https://shop.example/1" },
+     { "title" => "Bad", "url" => "javascript:alert(1)" }]
+  end
+
+  def stub_exa(**response) = stub_request(:post, described_class::ENDPOINT).to_return(**response)
+
+  def find(argv)
+    with_env("EXA_API_KEY" => "k1", "PORTAGE_STORES" => nil) do
+      out = StringIO.new
+      $stdout = out
+      Portage::Cli.run(["find", "--query", "blue note lp", *argv])
+      out.string
+    ensure
+      $stdout = STDOUT
+    end
+  end
+
+  before do
+    allow(Portage::Cli::SearchBackends).to receive(:default).and_return([])
+    allow(Portage::Cli::OfferSources).to receive(:default).and_return([])
+  end
+
+  it "asks Exa for links on the marketplaces and never for page contents" do
+    stub_exa(body: { results: results }.to_json)
+
+    described_class.new(api_key: "k1").offers("lp")
+
+    expect(a_request(:post, described_class::ENDPOINT).with(headers: { "X-Api-Key" => "k1" }) do |request|
+      body = JSON.parse(request.body)
+      expect(body.keys).to contain_exactly("query", "type", "numResults", "includeDomains")
+      expect(body["type"]).to eq("lite")
+      expect(body["includeDomains"]).to include("depop.com", "*.craigslist.org", "facebook.com/marketplace", "ebay.com")
+      expect(body["includeDomains"]).not_to include("facebook.com", "walmart.com")
+    end).to have_been_made.once
+  end
+
+  it "keeps only the title and link of a marketplace result, unpriced and unverified" do
+    stub_exa(body: { results: results }.to_json)
+
+    offers = described_class.new(api_key: "k1").offers("lp")
+
+    expect(offers.map { |o| o[:title] }).to eq(["Blue Note LP", "Couch"])
+    expect(offers.first).to eq(store: "https://www.discogs.com", source: "exa_marketplaces", checkout: false,
+                               product_id: nil, title: "Blue Note LP", amount: nil, currency: nil,
+                               url: "https://www.discogs.com/sell/item/1", unverified: true)
+  end
+
+  it "answers nothing without a key, or when Exa fails" do
+    expect(described_class.new(api_key: nil).offers("lp")).to eq([])
+    stub_exa(status: 401)
+    expect(described_class.new(api_key: "k1").offers("lp")).to eq([])
+  end
+
+  it "runs only for find --secondhand" do
+    stub_exa(body: { results: results }.to_json)
+
+    find(["--json"])
+    find(["--secondhand", "--store", "https://www.ebay.com", "--json"])
+    expect(a_request(:any, /exa/)).not_to have_been_made
+
+    expect(find(["--secondhand"])).to include("https://www.discogs.com/sell/item/1", "price n/a", "may be sold")
+  end
+
+  it "stays marked unverified once saved, for pick" do
+    stub_exa(body: { results: results }.to_json)
+    find(["--secondhand"])
+
+    offer = Portage::Cli::History.new.search["offers"].first
+    expect(offer["unverified"]).to be true
+    expect(Portage::Cli::OfferChoice.for(offer)[:label]).to include("price n/a", "may be sold")
+  end
+
+  it "says which key is missing" do
+    with_env("EXA_API_KEY" => nil) do
+      expect { Portage::Cli.run(%w[find --query lp --secondhand]) }.to output(/Set EXA_API_KEY/).to_stdout
+    end
+  end
+end

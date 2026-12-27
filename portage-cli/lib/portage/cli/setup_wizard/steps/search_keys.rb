@@ -14,12 +14,13 @@ module Portage
           FIELDS = {
             "BRAVE_SEARCH_API_KEY" => "Brave Search API key",
             "GOOGLE_CSE_KEY" => "Google Programmable Search API key",
-            "GOOGLE_CSE_CX" => "Google Programmable Search engine id (cx)"
+            "GOOGLE_CSE_CX" => "Google Programmable Search engine id (cx)",
+            "EXA_API_KEY" => "Exa API key (secondhand marketplaces, only for find --secondhand)"
           }.freeze
 
           # Google's `cx` names which engine to query, not a credential —
-          # only the two API keys are secrets that never echo back.
-          SECRET = %w[BRAVE_SEARCH_API_KEY GOOGLE_CSE_KEY].freeze
+          # only the API keys are secrets that never echo back.
+          SECRET = %w[BRAVE_SEARCH_API_KEY GOOGLE_CSE_KEY EXA_API_KEY].freeze
 
           def title = "Search API keys"
           def default_yes? = true
@@ -29,8 +30,8 @@ module Portage
           def intro
             "DuckDuckGo's free API is already active and needs no key, but only resolves a " \
               "specific brand/product name — set either Brave's key, or both Google fields, for " \
-              "real open-ended search. Neither key is echoed back; Enter keeps whatever's " \
-              "already set."
+              "real open-ended search. Exa's key is separate: it finds used items on resale sites. " \
+              "No key is echoed back; Enter keeps whatever's already set."
           end
 
           def unchanged_message = "Left search API keys unchanged."

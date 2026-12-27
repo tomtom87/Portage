@@ -27,6 +27,8 @@ RSpec.describe Portage::Cli::Mcp::Tools do
       ["find_products", { query: "kettle" }] => %w[find --query kettle --json],
       ["find_products", { query: "kettle", store: "https://s.example", max_price: 25.5, limit: 3 }] =>
         %w[find --query kettle --store https://s.example --max-price 25.5 --limit 3 --json],
+      ["find_products", { query: "kettle", secondhand: true }] => %w[find --query kettle --secondhand --json],
+      ["find_products", { query: "kettle", secondhand: false }] => %w[find --query kettle --json],
       ["search_catalogue", { query: "kettle", category: "2", store: "s.example", limit: 5 }] =>
         %w[index search kettle --category 2 --store s.example --limit 5 --json],
       ["compare_prices", { url: "https://s.example", product_id: "gid://shopify/Product/1", ids: %w[a b],
@@ -188,7 +190,7 @@ RSpec.describe Portage::Cli::Mcp::Tools do
   # server's tools: every param of every tool, swapped for each injection.
   describe "guardrails" do
     valid = {
-      "find_products" => { query: "q", store: "https://s.example", max_price: 5, limit: 2 },
+      "find_products" => { query: "q", store: "https://s.example", secondhand: true, max_price: 5, limit: 2 },
       "search_catalogue" => { query: "q", category: "c", store: "s.example", limit: 2 },
       "compare_prices" => { url: "https://s.example", product_id: "1", ids: ["a"], results: 2, max_price: 5 },
       "check_store" => { url: "https://s.example" },

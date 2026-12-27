@@ -474,6 +474,57 @@ module Portage
           listing["price"] || listing["Price"]
         end
       end
+
+      # Secondhand listings on the marketplaces with no API Portage can use,
+      # found through Exa's web search (https://exa.ai/docs/reference/search).
+      # Only `find --secondhand` runs it: it costs the user money per search,
+      # and one-off used items are noise in a search for something new.
+      #
+      # Takes only each result's title and URL, and never asks for `contents`:
+      # that would be the listing page, scraped by someone else. So there is
+      # no price, and nothing says the item is still for sale (`unverified`).
+      class ExaMarketplaces
+        ENDPOINT = "https://api.exa.ai/search".freeze
+        TIMEOUT = 5
+        # One price covers up to 10 results.
+        RESULTS = 10
+        HOSTS = (RESALE_HANDOFF_HOSTS + RETAIL_HANDOFF_HOSTS.grep(/\Aebay\./)).freeze
+        # Exa's docs don't say whether a bare host covers its subdomains
+        # (newyork.craigslist.org), so ask for both. The rest of Facebook
+        # isn't a marketplace.
+        INCLUDE_DOMAINS = ((HOSTS - %w[facebook.com]).flat_map { |host| [host, "*.#{host}"] } +
+                           %w[facebook.com/marketplace www.facebook.com/marketplace]).freeze
+
+        def initialize(api_key: ENV.fetch("EXA_API_KEY", nil))
+          @api_key = api_key
+        end
+
+        def name = "exa_marketplaces"
+        def available? = !@api_key.to_s.empty?
+
+        def offers(query, **)
+          return [] unless available?
+
+          data = Timeout.timeout(TIMEOUT) do
+            SearchBackends.post_json(URI.parse(ENDPOINT), headers: { "x-api-key" => @api_key },
+                                                          body: { query: query, type: "lite", numResults: RESULTS,
+                                                                  includeDomains: INCLUDE_DOMAINS })
+          end
+          Array(data && data["results"]).filter_map { |result| offer(result) }
+        rescue StandardError
+          []
+        end
+
+        private
+
+        def offer(result)
+          origin = OfferSources.origin_of(result["url"])
+          return nil unless origin && HandoffOnly.matches_any?(URI.parse(origin).host, HOSTS)
+
+          { store: origin, source: name, checkout: false, product_id: nil, title: result["title"],
+            amount: nil, currency: nil, url: result["url"], unverified: true }
+        end
+      end
     end
   end
 end

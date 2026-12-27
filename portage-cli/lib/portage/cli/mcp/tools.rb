@@ -169,6 +169,11 @@ module Portage
               query: QUERY,
               store: STORE_URL.merge(description: "Optional store URL (http or https): search only this " \
                                                   "store's live catalogue."),
+              secondhand: { type: "boolean",
+                            description: "Also search resale marketplaces (eBay, Craigslist, Depop, Vinted, Discogs " \
+                                         "and others) for used or collectable items; needs the shopper's " \
+                                         "EXA_API_KEY. Those offers are links only, with unverified: true and no " \
+                                         "price, and may already be sold. Ignored with store." },
               max_price: MAX_PRICE_PARAM,
               limit: LIMIT.merge(description: "How many candidate stores to search (ignored with store).")
             },
@@ -177,6 +182,7 @@ module Portage
             argv: lambda do |p|
               argv = ["find", "--query", text("query", p[:query])]
               opt(argv, "--store", p, :store) { |v| url("store", v) }
+              argv << "--secondhand" if p.key?(:secondhand) && flag("secondhand", p[:secondhand])
               opt(argv, "--max-price", p, :max_price) { |v| price("max_price", v) }
               opt(argv, "--limit", p, :limit) { |v| int("limit", v) }
               argv << "--json"
