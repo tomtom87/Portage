@@ -1,6 +1,6 @@
 ---
 name: release
-description: Cut a Portage release set end to end (gems, GitHub release, Homebrew, ghcr images, MCP Registry, Glama); use for "cut a release", "release set", "ship the gems", "/release".
+description: Cut a Portage release set end to end (gems, GitHub release, Homebrew, ghcr images, MCP Registry, Glama, ClawHub); use for "cut a release", "release set", "ship the gems", "/release".
 ---
 
 # Release a Portage set
@@ -9,7 +9,7 @@ Releases are versioned `X.Y.0` for the whole set (root CHANGELOG, git tag `vX.Y.
 
 ## Who does what
 
-- Claude never handles credentials. The user runs `gem push` and `mcp-publisher login github` (device code) themselves.
+- Claude never handles credentials. The user runs `gem push` and `mcp-publisher login github` (device code) themselves, and `clawhub login` and every `clawhub ... publish`.
 - Ask before anything outward that wasn't explicitly requested: pushing to the Homebrew tap, `gem push`-adjacent steps, registry publishes, image pushes, GitHub release creation.
 - Merge PRs with `--rebase` only.
 
@@ -62,6 +62,32 @@ Use Claude in Chrome (the user is logged in). Glama does not use our `Dockerfile
 2. Open `admin/repository` and press Sync Server until Last known commit equals the merge sha.
 3. Glama's Auto-Release then builds a release named after the GitHub tag. Do not press Build & Release: it creates a stray extra release.
 4. On `admin/releases`, confirm the build test log shows the new commit, the new `portage-cli` version and the new `serverInfo` version. If the release has the wrong version, fix the build step, press Build, and after asking, use Create Release on the passing test (the next patch version, on Glama only).
+
+## 8. ClawHub (OpenClaw)
+
+Three listings, and they drift if skipped (all three sat at 0.10.5 until 0.28.0): the plugin `@tomtom87/portage` (`openclaw-plugin/`), and the skills `portage-buy` and `portage-shop-research` (`plugins/buy/skills/`). Check each with `clawhub package inspect @tomtom87/portage` and `clawhub inspect @tomtom87/<slug>`, and publish the ones whose content changed. The plugin bundles both skills, so changed skill text needs a plugin bump too (`package.json` and `package-lock.json`).
+
+**Before publishing, read the skill text the way ClawHub's scanner does.** It sees only the Markdown, not the CLI, and flags what the text seems to allow:
+
+- Never describe a risky result without the guard that comes before it. 0.13.0 said the final total "can come out above the one they approved" and was marked suspicious (HIGH, Excessive Agency), because nothing nearby said Portage re-checks the live total and stops with `quote_changed` before paying. Say what stops first, then what is left over, whose doing it is and what the user can do.
+- Avoid "without asking", "automatically" and similar near buying, even in a harmless sentence. The scanner matches the phrase.
+- No fallback that skips `portage` (a direct checkout got 0.10.4 flagged).
+- Stay accurate. Never drop a real limit or warning to pass the scan: explain it.
+
+Publishing, from the repo root on merged `main`:
+
+1. `clawhub` is installed under Node 24.9.0 only: `nvm use 24.9.0`, or the user gets "command not found".
+2. Run `npm --prefix openclaw-plugin run build` (`dist/` and the skill copies are gitignored) and `clawhub package validate ./openclaw-plugin`, then delete the `openclaw-plugin/reports/` it writes.
+3. Dry-run each command below with `--dry-run`, then give them to the user to run after `clawhub login`:
+
+```
+clawhub package publish ./openclaw-plugin --family code-plugin --owner tomtom87 --source-repo tomtom87/Portage --source-commit "$(git rev-parse HEAD)" --source-ref main --source-path openclaw-plugin --changelog "..." --wait
+clawhub skill publish ./plugins/buy/skills/buy --slug portage-buy --name buy --owner tomtom87 --version <ver> --source-repo tomtom87/Portage --source-commit "$(git rev-parse HEAD)" --source-ref main --source-path plugins/buy/skills/buy --changelog "..."
+clawhub skill publish ./plugins/buy/skills/shop-research --slug portage-shop-research --name "Shop Research" --owner tomtom87 --version <ver> --source-repo tomtom87/Portage --source-commit "$(git rev-parse HEAD)" --source-ref main --source-path plugins/buy/skills/shop-research --changelog "..."
+```
+
+4. Tell the user that `--wait` sits quietly for several minutes during the security scan and must not be restarted. "Version not found" until then is normal.
+5. A listing going live doesn't mean it passed. Read the verdict with `clawhub skill verify @tomtom87/<slug> --version <ver>`, and every finding with `clawhub scan download @tomtom87/<slug> --version <ver> -o <scratchpad>/scan.zip` (`--kind plugin` for the plugin). Findings can still be added a few minutes after it goes live, so read them again before calling it done. Compare the published file hashes with the repo.
 
 ## Finish
 
