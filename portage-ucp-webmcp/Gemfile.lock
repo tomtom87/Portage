@@ -1,7 +1,7 @@
 PATH
   remote: ../portage-ucp-client
   specs:
-    portage-ucp-client (0.9.0)
+    portage-ucp-client (0.10.0)
       faraday (>= 2.0)
       mcp (~> 1.8)
       portage-ucp (~> 0.10)
