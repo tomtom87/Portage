@@ -1076,6 +1076,17 @@ RSpec.describe Portage::Cli::Buy do
       expect(report).to include(outcome: "purchased", warnings: [/didn't report a final total/])
     end
 
+    it "reports the order the store confirmed, for `orders status`, with an http(s) permalink or none" do
+      order = { "id" => "ord_1", "permalink_url" => "https://shop.example/o/1" }
+      done = priced_checkout.merge("status" => "completed", "order" => order)
+      report, = buy(checkout: priced_checkout, completed: done)
+      bad, = buy(checkout: priced_checkout.merge("id" => "chk_2"),
+                 completed: done.merge("order" => { "id" => "ord_2", "permalink_url" => "javascript:x" }))
+
+      expect(report).to include(order_id: "ord_1", permalink_url: "https://shop.example/o/1")
+      expect(bad).to include(outcome: "purchased", order_id: "ord_2").and(satisfy { |r| !r.key?(:permalink_url) })
+    end
+
     describe "a completion the store didn't confirm" do
       let(:transaction_log) { Portage::Ucp::Support::TransactionLog.new }
       let(:linked_checkout) do

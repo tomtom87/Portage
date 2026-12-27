@@ -1289,7 +1289,8 @@ module Portage
         else
           checkout_report(source, products, completed, outcome: "purchased", message: "Purchased.",
                                                        warnings: warnings + Array(@unrecorded_warning) +
-                                                                 Array(final_total_warning(checkout, completed)))
+                                                                 Array(final_total_warning(checkout, completed)),
+                                                       **Completion.order(completed))
         end
       end
 
@@ -1839,26 +1840,7 @@ module Portage
                      warnings: warnings, decisions: @decisions.dup, **extra)
       end
 
-      # A store's checkout with every part in the shape the rest of this
-      # class reads. A malformed one must never raise: after payment that
-      # would hide a purchase from the person who made it. A line that can't
-      # be read is kept, empty, so it still counts as one nobody asked for.
-      def readable_checkout(checkout)
-        return {} unless checkout.is_a?(Hash)
-
-        lists = checkout.slice("totals", "links", "messages").transform_values { |list| [list].flatten.grep(Hash) }
-        lists["line_items"] = readable_lines(checkout["line_items"]) if checkout["line_items"]
-        lists["currency"] = nil unless checkout["currency"].is_a?(String)
-        lists["order"] = nil unless checkout["order"].is_a?(Hash)
-        checkout.merge(lists)
-      end
-
-      def readable_lines(lines)
-        [lines].flatten.map do |line|
-          line = {} unless line.is_a?(Hash)
-          line.merge("item" => line["item"].is_a?(Hash) ? line["item"] : {})
-        end
-      end
+      def readable_checkout(checkout) = Completion.readable(checkout)
 
       def checkout_items(checkout)
         Array(checkout["line_items"]).map do |line|
