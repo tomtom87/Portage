@@ -58,7 +58,7 @@ build the same thing into your own agent.
 | 4. Dry run | `portage buy --offer REF --dry-run --json` (or `buy <store> --query "<item>" --product-id ID [--qty N] --dry-run --json`) | `outcome: "dry_run"` with a `quote_id`; show the entry in `totals` with `type: "total"` |
 | 5. Approve | `portage approve QUOTE_ID --json`, or your UI | `needs_approval`: show `summary`, relay a yes with `approve QUOTE_ID --relayed-yes`. The person says yes to that exact total |
 | 6. Buy | `portage buy --quote QUOTE_ID --yes --json` | `outcome`: only `purchased` means bought. `payment_pending` may still be charged, so never buy again. `quote_changed` means the price rose and nothing was bought |
-| 7. Track | `portage orders reconcile --json`, or `buy ... --wait` | Settled hand-offs, order status |
+| 7. Track | `portage orders status ORDER_ID --json`; `portage orders reconcile --json` or `buy ... --wait` for a hand-off | `order_status`: shipments and refunds. `store_refused`: give `permalink_url` |
 
 An offer's `product` field is the store's UCP `Product` wire hash as served (first image only), so a UI
 can draw a product card (image, title, price, options) from the offer alone, without a second
@@ -301,6 +301,10 @@ When the person pays in the browser, Portage doesn't know until it asks the stor
 
 - `portage orders reconcile --json` re-checks every pending hand-off and settles the ones
   the store reports as done. Safe to run on a schedule.
+- `portage orders status ORDER_ID --json` asks the store where a placed order is, and
+  changes nothing. Many stores answer `store_refused`: give the person `permalink_url`.
+- `portage orders status --checkout CHECKOUT_ID --json` follows up a `payment_pending`
+  purchase. It never pays.
 - `portage buy ... --wait --json` keeps polling after the hand-off until it settles or
   times out (default 30 minutes, `--wait-timeout`). Under `--json` it streams NDJSON
   (`handoff`, `handoff_status`, `handoff_settled`, then the final report), so parse it line

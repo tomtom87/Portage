@@ -3,12 +3,10 @@ require "uri"
 require "portage/ucp"
 require "portage/ucp/client"
 require "portage/ucp/journal"
-require_relative "user_agent"
-require_relative "agent_profile_url"
-require_relative "adapter_session"
 require_relative "handoff_spend_mode"
 require_relative "reconcile_notifier"
-require_relative "handoff_host"
+require_relative "handoff_only"
+require_relative "store_session"
 require_relative "final_total"
 require_relative "handoff_reconciler/wire_adapters"
 
@@ -26,12 +24,6 @@ module Portage
     # --wait` and a cron `portage orders reconcile` racing each other never
     # double-settle.
     class HandoffReconciler
-      # Raised when the store can't be reached again at all (no native UCP
-      # manifest, no matching/configured platform adapter) — the record
-      # stays pending; a later run (or a shorter-lived credential/env
-      # problem being fixed) may still resolve it.
-      class ReconnectError < StandardError; end
-
       # `checkout_status` is the store's own raw status while a record stays
       # pending (`incomplete`, `ready_for_complete`, …) — nil once settled,
       # or when the checkout was never found at all. Phase 3's
@@ -182,14 +174,21 @@ module Portage
         order = checkout["order"]
         return nil unless order && order["id"]
 
-        session = reconnect(record["store_url"])
-        order_wire = session.get_order(order_id: order["id"], meta: agent_meta)
-        return order["id"] unless order_wire
-
-        @order_ledger.record(idempotency_key: record["idempotency_key"], order: WireOrder.new(order_wire))
+        @order_ledger.record(idempotency_key: record["idempotency_key"],
+                             order: WireOrder.new(full_order(record, order["id"]) || order))
         order["id"]
       rescue StandardError
         order["id"]
+      end
+
+      # nil when the store won't show the order, as many won't without a
+      # sign-in. The checkout's own confirmation (id and permalink) is then
+      # recorded instead, so `orders status` still has a page to point to.
+      def full_order(record, order_id)
+        order = reconnect(record["store_url"]).get_order(order_id: order_id, meta: agent_meta)
+        order if order.is_a?(Hash) && order["id"]
+      rescue StandardError
+        nil
       end
 
       def record_journal(record, checkout)
@@ -218,38 +217,14 @@ module Portage
         nil
       end
 
-      # --- reconnecting to the store (see the plan's "Reconciling needs the
-      # store again") ---
+      # Defense in depth (docs/plans/buy-skill-and-local-browser.md Phase 5):
+      # nothing in this gem should ever write a hand-off-only host's checkout
+      # into TransactionLog as a pending `settled_by: "shopper"` record in
+      # the first place, but StoreSession guards it here too rather than
+      # trusting it to stay that way.
+      def reconnect(store_url) = StoreSession.connect(store_url, handoff_only: @handoff_only)
 
-      def reconnect(store_url)
-        raise ReconnectError, "no store_url on this record" if store_url.to_s.empty?
-
-        uri = URI.parse(store_url)
-        # Defense in depth (docs/plans/buy-skill-and-local-browser.md
-        # Phase 5): nothing in this gem should ever write a hand-off-only
-        # host's checkout into TransactionLog as a pending `settled_by:
-        # "shopper"` record in the first place (Buy's `handoff_only`
-        # outcome never calls #hand_off/#record_pending_handoff at all),
-        # but this is the one place every reconcile path fetches a store
-        # again from a saved record, so it's guarded here too rather than
-        # trusted to stay that way.
-        raise ReconnectError, "#{uri.host} is hand-off only — never reconciled automatically" \
-          if HandoffHost.restricted?(uri.host, handoff_only: @handoff_only)
-
-        native_session(uri) || AdapterSession.call(uri) ||
-          raise(ReconnectError, "no automated path back into #{store_url}")
-      end
-
-      # Same `meta.ucp-agent.profile` Buy#agent_meta sends: a real UCP
-      # server rejects any call without it, so leaving it off made every
-      # native reconcile fail as "not found" (design-log §55).
-      def agent_meta = { agent_profile: AgentProfileUrl.resolve }
-
-      def native_session(uri)
-        Portage::Ucp::Client.discover(uri.to_s, headers: UserAgent.headers)
-      rescue Portage::Ucp::Client::DiscoveryError
-        nil
-      end
+      def agent_meta = StoreSession.agent_meta
     end
   end
 end

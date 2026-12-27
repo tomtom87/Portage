@@ -350,21 +350,35 @@ module Portage
             argv: ->(p) { [*buy_target(p), "--dry-run", "--json"] }
           },
           "reconcile_orders" => {
-            title: "Reconcile hand-off checkouts into the records",
-            description: "Check hand-offs the shopper finished in their own browser: re-reads each pending " \
-                         "hand-off checkout from its store and settles it into the local order records, " \
-                         "optionally only `checkout`. Use it after hand_off to track whether they paid; " \
-                         "list_orders then shows the result. It cannot buy anything. Contacts stores with " \
-                         "plain reads and updates local records; safe to repeat, a settled checkout is a " \
-                         "no-op. Returns an array with one entry per checkout examined (its status, and " \
-                         "the order when it completed); [] means nothing was pending. #{UNTRUSTED}",
-            properties: { checkout: { type: "string", description: "Reconcile only this checkout id." } },
+            title: "Track orders: shipping, hand-offs, unconfirmed payments",
+            description: "Ask stores what happened to something already bought or handed off. Give at most one " \
+                         "of three. `order_id` (from list_orders) asks the store where that order is and " \
+                         "changes nothing: outcome order_status has line_items[] with status, shipments[] " \
+                         "with carrier, tracking_number and tracking_url, and adjustments[] (refunds, " \
+                         "returns); store_refused is common, so give the shopper permalink_url instead. " \
+                         "`pending_payment` takes the checkout_id of a purchase that ended payment_pending " \
+                         "and returns purchased, payment_failed (it then stops counting against the spending " \
+                         "caps) or payment_pending (never pay again). `checkout`, or nothing for all, " \
+                         "re-reads hand-offs the shopper finished in their own browser after hand_off and " \
+                         "settles them into the local order records: an array with one entry per checkout " \
+                         "examined, [] when nothing was pending. It cannot buy anything. Contacts stores " \
+                         "with plain reads; safe to repeat. For past orders without asking a store, use " \
+                         "list_orders. #{UNTRUSTED}",
+            properties: {
+              order_id: { type: "string", description: "An order_id from list_orders: report its shipping status." },
+              pending_payment: { type: "string", description: "The checkout_id of a payment_pending purchase." },
+              checkout: { type: "string", description: "Reconcile only this hand-off's checkout id." }
+            },
             required: [],
             annotations: { read_only_hint: false, destructive_hint: false, idempotent_hint: true,
                            open_world_hint: true },
             argv: lambda do |p|
-              argv = %w[orders reconcile]
-              opt(argv, "--checkout", p, :checkout) { |v| token("checkout", v) }
+              given = %i[order_id pending_payment checkout].select { |k| p.key?(k) }
+              raise InputError, "give at most one of order_id, pending_payment, checkout" if given.length > 1
+              return ["orders", "status", token("order_id", p[:order_id]), "--json"] if p.key?(:order_id)
+
+              argv = ["orders", p.key?(:pending_payment) ? "status" : "reconcile"]
+              opt(argv, "--checkout", p, given.first) { |v| token(given.first, v) } if given.any?
               argv << "--json"
             end
           },
@@ -450,7 +464,8 @@ module Portage
                          "Charges the shopper's enrolled payment method at most the " \
                          "quoted total and uses up the quote; it cannot be undone from here. Only outcome purchased " \
                          "means bought (show its warnings: the final total may be above the approved one). " \
-                         "payment_pending means it may still be charged: never buy it again. After any " \
+                         "payment_pending means it may still be charged: never buy it again, and ask later with " \
+                         "reconcile_orders (pending_payment). After any " \
                          "error check list_orders before retrying. Hand-off " \
                          "outcomes carry a checkout_url for the shopper to pay. #{UNTRUSTED}",
             properties: { quote_id: QUOTE_ID.merge(description: "Approved quote id (qt_...).") },

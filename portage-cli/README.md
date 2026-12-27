@@ -170,6 +170,8 @@ portage policy set [--per-transaction-cap N --currency CUR]
                     [--allow HOST ...] [--clear-allowlist]
                     [--require-approval person|any|off]  (lowering asks at a terminal)
 portage orders list [--query Q] [--limit N] [--json]
+portage orders status ORDER_ID [--json]  (ask the store where an order is, read-only)
+portage orders status --checkout CHECKOUT_ID [--json]  (settle a payment_pending purchase)
 portage orders reconcile [--checkout ID] [--json]
 portage index build [--sources a,b] [--queries FILE] [--dry-run] [--export DIR] [--json]
 portage index refresh [--sources a,b] [--queries FILE] [--dry-run] [--export DIR] [--json]
@@ -193,7 +195,8 @@ portage --version
 <!-- usage-end -->
 
 `buy`/`find`/`compare`/`doctor`/`payment enroll` (the network-touching commands —
-`orders list` and `orders reconcile` don't take these) also accept:
+`orders list` and `orders reconcile` don't take these, and `orders status`
+reads them from env and config only) also accept:
 
 ```
 [--proxy URL] [--proxy-mode forward|gateway] [--proxy-header "Name: value"]
@@ -761,6 +764,29 @@ portage orders list --query kettle --limit 5   # host, product id, item title or
 portage orders list --json
 ```
 
+### Orders status
+
+`portage orders status` asks the store where one order is:
+
+```bash
+portage orders status ord_456                 # an order_id from `orders list`
+portage orders status --checkout chk_123      # a purchase that ended payment_pending
+```
+
+The first form is one read-only `get_order` at the store the order was placed
+with. It prints each line's status, shipments with carrier and tracking,
+refunds and returns, and the order's own page. It changes no record. Many
+stores won't answer without a sign-in: that is `store_refused`, with the
+order's page to open instead. Hand-off-only stores are never contacted.
+
+With `--checkout` it asks once what became of a payment the store hadn't
+confirmed, and never pays. A confirmed one becomes a purchase in your records.
+A refused one stops counting against your spending caps. Anything else stays
+pending and still counts.
+
+An order `buy` placed at another store with an older version has no saved
+order id, so it can't be looked up.
+
 ### MCP server (`portage mcp`)
 
 `portage mcp` runs Portage as an MCP server on stdio, so any MCP client (Claude
@@ -779,7 +805,8 @@ the answer is the store's text and never proof that anything happened), `get_sta
 (`approve QUOTE_ID --via agent`; it records a yes the shopper gave in chat and
 never approves on its own), `buy_quote` (`buy --quote QUOTE_ID --yes`),
 `hand_off` (opens the store's checkout for the shopper to pay),
-`reconcile_orders` (`orders reconcile`), `add_store` (`index add URL`, with
+`reconcile_orders` (`orders reconcile`, or `orders status` with an `order_id` or
+a `pending_payment` checkout id), `add_store` (`index add URL`, with
 `crawl` for its products) and `import_browser_history` (`browser import`: a
 preview by default that saves nothing, saving only with `confirm: true` after the
 shopper approved it; at most 15 unknown domains probed per call).

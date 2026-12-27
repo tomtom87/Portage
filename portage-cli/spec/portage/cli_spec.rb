@@ -939,6 +939,72 @@ RSpec.describe Portage::Cli do
     end
   end
 
+  # From a purchase at a remote store to the store's word on where it is,
+  # through the real records.
+  describe "orders status" do
+    let(:session) { instance_double(Portage::Ucp::Client::Session) }
+    let(:order) do
+      { "id" => "ord_1", "currency" => "USD", "line_items" => [{ "id" => "li_1", "status" => "fulfilled" }],
+        "fulfillment" => { "events" => [{ "type" => "shipped", "carrier" => "UPS", "tracking_number" => "1Z9" }] } }
+    end
+
+    before do
+      allow(Portage::Cli::History).to receive(:new).and_call_original
+      FileUtils.rm_f([Portage::Ucp::Journal::FileStore::PATH, Portage::Cli::History::PATH])
+      allow(Portage::Ucp::Client).to receive(:discover).and_return(session)
+      report = { url: "https://shop.example", outcome: "purchased", source: "native_ucp", checkout_id: "chk_1",
+                 products: [], items: [], message: "Purchased.", order_id: "ord_1",
+                 permalink_url: "https://shop.example/o/1" }
+      allow(Portage::Cli::Buy).to receive(:new).and_return(instance_double(Portage::Cli::Buy, call: report))
+      capture_stdout { described_class.run(%w[buy https://shop.example --query kettle --json]) }
+    end
+
+    after { FileUtils.rm_f(Portage::Cli::History::PATH) }
+
+    def run(*args)
+      code = nil
+      [capture_stdout { code = described_class.run(["orders", "status", *args]) }, code]
+    end
+
+    it "finds the store of an order `buy` placed, asks it, and changes no record" do
+      allow(session).to receive(:get_order).and_return(order)
+      files = -> { Dir.glob(File.join(Dir.home, ".portage", "**", "*")).select { |f| File.file?(f) } }
+      before = files.call.to_h { |f| [f, File.read(f)] }
+      expect(Portage::Cli::ReconcileNotifier).not_to receive(:new)
+
+      output, code = run("ord_1", "--json")
+
+      expect(code).to eq(0)
+      expect(JSON.parse(output)).to include("outcome" => "order_status", "permalink_url" => "https://shop.example/o/1")
+      expect(files.call.to_h { |f| [f, File.read(f)] }).to eq(before)
+      expect(Portage::Ucp::Support::TransactionLog.new.all).to be_empty
+      text, = run("ord_1")
+      expect(text).to include("li_1 — fulfilled", "shipped — UPS — 1Z9", "https://shop.example/o/1")
+    end
+
+    it "gives the permalink and exits 1 when the store refuses" do
+      allow(session).to receive(:get_order).and_raise(Portage::Ucp::Client::ServerError, "HTTP 401: no")
+
+      output, code = run("ord_1")
+
+      expect(code).to eq(1)
+      expect(output).to include("[store_refused]", "https://shop.example/o/1")
+    end
+
+    it "sends --checkout to the pending payment check" do
+      output, code = run("--checkout", "chk_1", "--json")
+
+      expect(code).to eq(1)
+      expect(JSON.parse(output)).to include("outcome" => "not_pending")
+    end
+
+    it "needs exactly one thing to look up" do
+      [[], [""], %w[a b], %w[a --checkout b], %w[--nope]].each do |args|
+        expect { expect(described_class.run(["orders", "status", *args])).to eq(1) }.to output(/usage/).to_stderr
+      end
+    end
+  end
+
   describe "orders reconcile" do
     let(:transaction_log) { Portage::Ucp::Support::TransactionLog.new }
 

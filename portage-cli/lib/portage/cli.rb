@@ -19,6 +19,8 @@ require_relative "cli/compare"
 require_relative "cli/check"
 require_relative "cli/history"
 require_relative "cli/order_history"
+require_relative "cli/order_status"
+require_relative "cli/pending_payment"
 require_relative "cli/quotes"
 require_relative "cli/money"
 require_relative "cli/human_prompt"
@@ -83,6 +85,8 @@ module Portage
                                  [--allow HOST ...] [--clear-allowlist]
                                  [--require-approval person|any|off]  (lowering asks at a terminal)
              portage orders list [--query Q] [--limit N] [--json]
+             portage orders status ORDER_ID [--json]  (ask the store where an order is, read-only)
+             portage orders status --checkout CHECKOUT_ID [--json]  (settle a payment_pending purchase)
              portage orders reconcile [--checkout ID] [--json]
              portage index build [--sources a,b] [--queries FILE] [--dry-run] [--export DIR] [--json]
              portage index refresh [--sources a,b] [--queries FILE] [--dry-run] [--export DIR] [--json]
@@ -1360,6 +1364,7 @@ module Portage
     def self.run_orders(argv)
       sub = argv.first && !argv.first.start_with?("-") ? argv.shift : nil
       return run_orders_list(argv) if sub == "list"
+      return run_orders_status(argv) if sub == "status"
       return run_orders_reconcile(argv) if sub == "reconcile"
 
       warn USAGE
@@ -1401,6 +1406,69 @@ module Portage
       [entry["recorded_at"], entry["shop"], entry["order_id"] || entry["outcome"], total,
        "[#{entry['source']}]"].compact.join(" — ")
     end
+
+    # Outcomes `orders status` exits 0 on: the store answered.
+    ORDER_STATUS_ANSWERS = %w[order_status purchased payment_failed payment_pending].freeze
+
+    def self.run_orders_status(argv)
+      opts = parse_orders_status_options(argv)
+      return 1 unless opts && apply_proxy_settings({})
+
+      report = opts[:checkout] ? PendingPayment.new.call(opts[:checkout]) : OrderStatus.new.call(opts[:order])
+      puts opts[:json] ? JSON.pretty_generate(report) : format_order_status(report)
+      ORDER_STATUS_ANSWERS.include?(report[:outcome]) ? 0 : 1
+    end
+
+    def self.parse_orders_status_options(argv)
+      opts = {}
+      OptionParser.new do |parser|
+        parser.on("--checkout CHECKOUT_ID") { |v| opts[:checkout] = v }
+        parser.on("--json") { opts[:json] = true }
+      end.parse!(argv)
+      ids = [*argv, *opts[:checkout]]
+      raise OptionParser::ParseError, "give one ORDER_ID, or --checkout" if ids.length != 1 || ids.first.strip.empty?
+
+      opts.merge(order: argv.first)
+    rescue OptionParser::ParseError => e
+      warn "#{e.message}\n#{USAGE}"
+      nil
+    end
+
+    def self.format_order_status(report)
+      return format_unanswered_status(report) unless report[:outcome] == "order_status"
+
+      ["#{report[:order_id]} at #{report[:store]} (asked #{report[:asked_at]})",
+       *report[:line_items].map { |line| "  #{order_line(line)}" }, *shipment_lines(report),
+       *report[:adjustments].map { |adjustment| "  #{adjustment_line(adjustment, report[:currency])}" },
+       *("  #{report[:permalink_url]}" if report[:permalink_url])].join("\n")
+    end
+
+    def self.shipment_lines(report)
+      sent = report[:shipments].map do |event|
+        "  #{status_line(event, :type, :occurred_at, :carrier, :tracking_number, :tracking_url, :description)}"
+      end
+      sent = ["  no shipment reported yet"] if sent.empty?
+      sent + report[:expectations].map { |e| "  expected: #{status_line(e, :method_type, :description)}" }
+    end
+
+    def self.format_unanswered_status(report)
+      head = "[#{report[:outcome]}] #{report[:message]}"
+      extra = [report[:order_id] && report[:checkout_id] && "order: #{report[:order_id]}",
+               report[:checkout_id] && report[:permalink_url], report[:reason] && "reason: #{report[:reason]}"]
+      [head, *extra.select { |line| line }, *report[:warnings]].join("\n  ")
+    end
+
+    def self.order_line(line)
+      count = "#{line[:fulfilled]} of #{line[:quantity]} fulfilled" if line[:fulfilled] && line[:quantity]
+      [line[:title] || line[:id], line[:status], count].compact.join(" — ")
+    end
+
+    def self.adjustment_line(adjustment, currency)
+      amount = Money.format_amount(adjustment[:amount], currency) if adjustment[:amount]
+      [adjustment[:type], adjustment[:status], amount, adjustment[:description]].compact.join(" — ")
+    end
+
+    def self.status_line(fields, *keys) = fields.values_at(*keys).compact.join(" — ")
 
     def self.run_orders_reconcile(argv)
       opts = {}
