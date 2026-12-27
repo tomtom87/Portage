@@ -11,11 +11,13 @@
 - Reports say what works and what doesn't.
 - A store doesn't need to do anything to be shared. A tag on its site is an optional upgrade to "verified".
 - Portage shows the platform a store runs on, such as Shopify.
+- People can import their browser history to fill their index, and share those stores as potentials that nobody has bought from yet.
+- Portage works through the potentials in the background, running its store checks on them.
 
 ## How it works
 
 1. A person turns sharing on once: `portage share on`, or yes in setup.
-2. After a purchase attempt, Portage notes how far it got at that store. It sends that later as a small signed message to several public Nostr relays.
+2. After a purchase attempt, Portage notes how far it got at that store. Stores can also come from an [import or a background check](#potential-stores). It sends each result later as a small signed message to several public Nostr relays.
 3. Other people's Portage reads recent messages about once a week and merges them into a local shared list.
 4. When a search names one of those stores, `find` probes it live, as it does for any other candidate. **A report only says where to look. Portage's own check decides.**
 
@@ -28,7 +30,7 @@ Nostr is an open network of public relays. It needs no account and no server of 
 | Field | Example |
 |---|---|
 | Store address | `https://shop.example` |
-| Furthest step that worked | `quote`, `handoff` or `purchase` |
+| Furthest step that worked | `answers` (the store replied to Portage, nothing tried yet), `quote`, `handoff` or `purchase` |
 | Or what the store failed at | `no_checkout`, `store_error` or `unsupported` |
 | How Portage connected | `native_ucp` or `webmcp` |
 | Portage version | `0.24.0` |
@@ -39,10 +41,48 @@ Nostr is an open network of public relays. It needs no account and no server of 
 **Never reported:**
 
 - **Failures that are about the shopper:** a declined card, a spending limit, a missing payment token, a refused approval.
-- **Stores that only appeared in search results.** Only a store where the person started a checkout, or where it failed, counts. This also keeps Shopify's catalogue results from being republished.
-- **Stores known only from browser history or bookmarks,** and banks, webmail, local and private addresses. `BrowserImport::Filter` already recognises those.
+- **Stores that only appeared in search results.** A store counts when the person tried to buy there, chose to share it from an import, or their Portage checked it in the background. This also keeps Shopify's catalogue results from being republished.
+- **Imported stores the person hasn't agreed to share.** See [Potential stores](#potential-stores).
+- **Banks, webmail, local and private addresses.** `BrowserImport::Filter` already recognises those.
 - **The person's own store,** reached through their own adapter keys.
 - **Any host on the person's "never share" list.** Setup points this out, because a store's name alone can be sensitive: health, adult or religious shops, for example.
+
+## Potential stores
+
+A potential is a store that answers Portage but that nobody has reported buying from. Potentials give the list something to grow from.
+
+### Filling the list from browser history
+
+`portage browser import` already does the first half. It reads history and bookmarks on the person's machine, drops banks, webmail and other non-shops, checks which sites answer `/.well-known/ucp`, and saves nothing until the person approves the list. Two steps are new:
+
+1. **A second, separate question:** "Also share these 14 stores with other Portage users?" It lists every store, and the person can remove any. Saving to their own index doesn't imply sharing.
+2. **The approved stores go out as `answers` reports,** a few a day at random times.
+
+**This question is asked for each import, even with sharing turned on.** Turning sharing on covers stores a person buys from through Portage. Browser history covers everything they looked at, and could show their health, beliefs or home town. An import is something people run by hand now and then, so asking costs little.
+
+- **The store's address is the only thing taken from history.** Pages, titles, visit counts and visit dates never leave the machine, nor does the fact that the store came from history.
+- **An imported store looks the same as one found by a background check,** because both send `answers`. Other users can't tell who has visited a store. That cover is thin until enough people run background checks.
+- Only stores that answered `/.well-known/ucp` are offered. Hand-off-only stores aren't.
+- `index build --export` still leaves imported stores out.
+
+### Checking in the background
+
+`portage share check` takes the next few potentials and runs the checks Portage already has:
+
+| Check | Needs |
+|---|---|
+| Answers `/.well-known/ucp`, and offers cart and checkout | Nothing |
+| Platform, and from Phase 4 the verified tag, from the homepage | Nothing |
+| Domain age, returns page, outdated software | Nothing |
+| Google Safe Browsing, Trustpilot | The person's own keys, if set |
+
+- **Portage has no background process.** An agent such as OpenClaw runs the command on its own scheduler, or the person adds a cron line. Price watches already work this way.
+- **Its own setting, off by default,** because it visits stores from the person's connection and uses their API allowance.
+- **At most 20 stores a day, picked at random,** so different people cover different parts of the list. A store checked recently by several others goes to the back. One that fails isn't tried again for 30 days.
+- **Only Portage's own result is shared:** `answers`, or what failed. Google's and Trustpilot's answers stay on the machine. They are those services' data, and a shared "safe" result could be faked.
+- **Background results never replace the check before paying.** They save time by dropping dead stores early. Google's terms also require [warnings to use data under 30 minutes old](https://developers.google.com/safe-browsing/terms), and its free service is for non-commercial use only.
+
+**Vendor checks aren't included yet.** The `checks` hook that conformity and scam-list services use reads a checkout, and a potential store has none. Running those services over the list needs a new "store only" stage that sends them just the address. Vendors would have to support it.
 
 ## Privacy
 
@@ -68,6 +108,7 @@ Nostr is an open network of public relays. It needs no account and no server of 
 | **You've bought here** | In the person's own history | |
 | **Verified domain** | The store's tag is there when Portage looks | That the store is honest. A scam shop can verify its own domain. |
 | **Reported working** | Recent reports say so | Anything on its own, because reports can be faked |
+| **Potential** | It answers Portage, but nobody has reported buying there | That buying works |
 | **On Shopify** (or another platform) | Portage sees it on the store's own site | That the store is genuine. Anyone can open a Shopify shop. |
 
 - **No label hides a warning,** skips an approval or counts as the person picking a store.
@@ -97,7 +138,7 @@ Anyone can send reports, so each rule below assumes some are false.
 | "Doesn't work" reports against a rival | They never hide or remove a store. The live probe decides. |
 | "Works" reports for a scam shop | It gets a label at most. The existing warnings and approvals still apply. |
 | A generic or brand-like name. In a test on 2026-12-28, a listed `shoes.example` was asked about "running shoes", and `nike.example` about "nike trainers". | A shared store is asked only when the search contains its full address or a distinctive name. A category word, or a name matching a listed brand, needs the full address. |
-| Sending every client to one victim's site | Reading the list contacts no store. Only a search that names a store does. |
+| Sending every client to one victim's site | Reading the list contacts no store. Only a search that names it, or a background check, does. Those checks are capped, random, and stop for 30 days after a failure. |
 | Pointing clients at private addresses | Accept `https` hosts with no path, and refuse any that resolve to a private address. Portage has no such guard today. |
 | Flooding the relays | Cap how many reports are read and kept. If that isn't enough, require [proof of work](https://github.com/nostr-protocol/nips/blob/master/13.md) on each report. |
 | Harmful text in a report | There is no free text. Unknown fields and values are dropped. |
@@ -149,22 +190,30 @@ Each phase ships on its own and needs Tom's go-ahead.
 - Matching settings text for the OpenClaw plugin and MCP server. Read it against ClawHub's scanner rules in the release steps.
 - *Done when* two separate machines share a store through a public relay, and false reports change nothing but a label.
 
-**Phase 3: verified stores**
-- The tag check, the "Verified domain" label, the `none` opt-out and a short page for store owners.
+**Phase 3: potentials and background checks**
+- The sharing question after `portage browser import`, and `portage share check` with its setting, daily cap and scheduler instructions.
+- *Done when* an imported store reaches another machine only after its owner agrees, and tests show that no page, title, visit count or source label leaves the machine.
+
+**Phase 4: verified stores**
+- The tag in the store check, the "Verified domain" label, the `none` opt-out and a short page for store owners.
 
 **Later, only if needed**
 - `script/known-stores suggested`: well-reported stores that Tom can review and add to the published list.
 - General searches for verified stores.
+- A "store only" stage for vendor checks.
 
 ## Open decisions
 
 1. **Should purchases be reported, or only that checkout works?** A purchase is the strongest sign, but it tells a relay's operator that someone at that IP address bought from that store. *Recommended:* include purchases, as Tom asked, and say so plainly in the setup question.
 2. **What happens to the 41 Wikidata stores?** *Recommended:* keep them as "Known brand". They also give new installs something before any reports arrive.
-3. **Which relays?** *Recommended:* choose three to five in Phase 2, after reading their rules, and let people change them.
+3. **May sharing imported history be left permanently on too?** *Recommended:* no. Ask for each import, because history says far more about a person than purchases do.
+4. **Should vendor checks run over potentials?** *Recommended:* later, once a vendor offers a check that needs only an address.
+5. **Which relays?** *Recommended:* choose three to five in Phase 2, after reading their rules, and let people change them.
 
 ## Not checked
 
 - No message was sent to a relay. Which ones accept and keep these messages is unknown.
 - `bip-schnorr` was looked up, not tried.
+- Trustpilot's limits on automated lookups. Read them before Phase 3.
 - Whether Shopify objects to people sharing which Shopify stores worked for them. The plan shares people's own results, not catalogue data, but nobody has asked.
 - Whether store owners will add the tag.
