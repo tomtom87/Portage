@@ -53,6 +53,7 @@ module Portage
         parts << "order: #{payload[:order_id]}" if payload[:order_id]
         amount = format_amount(payload[:amount], payload[:currency])
         parts << amount if amount
+        parts << payload[:note] if payload[:note]
         parts.join(" — ")
       end
 

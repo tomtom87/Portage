@@ -42,8 +42,8 @@ A non-zero exit is not a failure of the tool. Read the JSON first.
 
 For `buy`, the exit code follows the flags, not the `outcome`. Do not use it to detect a purchase.
 
-- `purchased`, `dry_run`, `needs_confirmation`, `needs_approval`, `quote_changed`, `express_stop`, `requires_escalation`, `policy_blocked`, `low_confidence`, `checkout_mismatch`, `no_payment_token`, `permission_denied` exit `0`. So do `no_match`, `browse_only`, `store_refused` and `unsupported_wire_shape`.
 - `handoff_only`, `dead_end`, `agent_profile_missing`, `request_rejected`, `adapter_misconfigured`, `adapter_error`, `webmcp_*`, `invalid_option`, and, from `buy --offer` and `buy --quote`, `offer_not_found`, `quote_not_found` and `quote_used` exit `1`.
+- `purchased`, `dry_run`, `needs_confirmation`, `needs_approval`, `quote_changed`, `express_stop`, `requires_escalation`, `policy_blocked`, `total_unknown`, `low_confidence`, `check_held`, `checkout_mismatch`, `no_payment_token`, `permission_denied` exit `0`. So do `no_match`, `browse_only`, `store_refused` and `unsupported_wire_shape`.
 
 Source: `cli.rb` (`execute_buy`, `buy_exit_code`, `print_prompt_result`, `run_find`, `report_doctor`, `report_browser_import`)
 
@@ -196,7 +196,7 @@ Source: `cli/buy.rb` (`build_report`, `checkout_report`, `handoff_report`, `fina
 | `checkout` | boolean | A checkout path exists. |
 | `checkout_url` | string or null | Where the shopper finishes. Always give it to the user when present. |
 | `products` | array | Search results (catalog products as the store returned them). Not what is in the checkout. |
-| `warnings` | array of strings | Where the checkout differs from the request. Any entry stops a real run with `checkout_mismatch`. |
+| `warnings` | array of strings | Where the checkout differs from the request: any such entry stops a real run with `checkout_mismatch`. On `purchased`, what went wrong after payment instead: a [final total](#the-final-total) above the approved one, or a purchase that couldn't be recorded. |
 
 Checkout reports (those that created a checkout) add:
 
@@ -240,6 +240,7 @@ Only `purchased` means the order was placed.
 | `no_payment_token` | No `--payment-token` and no default payment method. | yes |
 | `permission_denied` | The store does not let this agent complete payment. | yes |
 | `policy_blocked` | Your spend policy denied it. `decisions.policy.reason` says why. | yes |
+| `total_unknown` | The store gave no total for the checkout, so nothing was paid. Only without a quote or a spend cap: those stop it first, as `quote_changed` or `policy_blocked`. | yes |
 | `low_confidence` | The confidence gate held it. On a WebMCP hand-off (a preset that opens checkout through its own tool, or a page whose tools build a checkout), the hold comes before that hand-off and before autofill, and `checkout_url` is the store's `/cart` page. | yes |
 | `check_held` | One of your own [`checks`](#checks) held it. `decisions.checks` says which and why. On a WebMCP hand-off, `checkout_url` is the store's `/cart` page, as for `low_confidence`. | yes |
 | `handoff_only` | Hand-off-only retailer (Amazon by default, plus Walmart, eBay, Best Buy, Etsy for buyers). No automation was attempted. | yes (built, never fetched) |
@@ -260,11 +261,24 @@ Only `purchased` means the order was placed.
 
 Before any of the gates below, a real `--yes` run without an approved `--quote` is turned into a dry run and reported as `needs_approval` (unless `require_approval` is `off`). The quote's total is also a cap: `quote_changed` comes before every gate below.
 
-The gates run in this order, and only on a real `--yes` run: escalation, then policy, then confidence, then your [`checks`](#checks). A `--dry-run` runs escalation and your checks, and a run without `--yes` only escalation, so `policy_blocked`, `low_confidence` and `check_held` cannot appear there as an `outcome`.
+The gates run in this order, and only on a real `--yes` run: escalation, then policy, then a check that the checkout has a total, then confidence, then your [`checks`](#checks). A `--dry-run` runs escalation and your checks, and a run without `--yes` only escalation, so `policy_blocked`, `total_unknown`, `low_confidence` and `check_held` cannot appear there as an `outcome`.
 
 The exception is a WebMCP hand-off: a preset that hands off through its own tool (Shopify's `proceed_to_checkout`), or a page whose tools build a checkout, which ends in `express_stop`. It never completes a payment, so it has no policy gate, but before it hands anything off it applies the quote cap, then the mismatch check, then the confidence check (when a decision backend is enabled), then your checks, `--yes` or not. A `--dry-run` hands nothing off and asks no backend.
 
 The confidence check is additive only: it runs on a checkout the earlier gates let through, so it can hold a purchase but never let through one they stop.
+
+### The final total
+
+When a purchase completes, Portage compares the total the store then reports with the approved one: the quote's, or on a run without a quote the checkout's own just before payment. If it's higher, in another currency, or missing, the report gets a warning naming the amounts:
+
+```json
+"outcome": "purchased",
+"warnings": ["The store's final total is 52.50 USD, 2.50 USD more; the approved total was 50.00 USD."]
+```
+
+The outcome stays `purchased`, because the money has already moved. Portage doesn't cancel or refund. A lower total gets no warning. When the shopper pays in the browser instead, [orders reconcile](#orders-reconcile) puts any difference in `note`.
+
+Source: `cli/final_total.rb`
 
 ### decisions
 
@@ -288,7 +302,7 @@ The confidence check is additive only: it runs on a checkout the earlier gates l
 | `confidence` | `proceed`, `reason`, `confidence`, `threshold`, `backend`, `error` | `below_threshold`, `not_installed`, `backend_error`. Present only when a decision backend is set (`--decision-backend` or `PORTAGE_DECISION_BACKEND`). |
 | `checks` | `proceed`, `reason`, `check`, `error` | `check_held`. Present only when an approved check ran. `check` is the one that held, or `null` when the config itself is unusable. |
 
-`total_unknown` means a spend cap exists and the checkout had no total. The policy check applies to native-UCP stores, WebMCP and adapter checkouts alike.
+`total_unknown` here means a spend cap exists and the checkout had no total. Without a cap, the same checkout stops with the `total_unknown` outcome. The policy check applies to native-UCP stores, WebMCP and adapter checkouts alike.
 
 The `confidence` verdict also holds the purchase when the backend cannot answer, or answers with something that isn't a probability between 0 and 1 (`not_installed`, `backend_error`). The default threshold is `0.8`.
 
@@ -467,7 +481,7 @@ Nothing is waited on for `--dry-run`, or when the report has no `handoff` and `c
 |---|---|
 | `handoff` | `checkout_id`, `checkout_url`, `reason` (the report's outcome) |
 | `handoff_status` | `status` (the store's checkout status, on each change) |
-| `handoff_settled` | `result` (`complete` or `failed`), `resolution`, `order_id`, `amount`, `currency` (nulls omitted) |
+| `handoff_settled` | `result` (`complete` or `failed`), `resolution`, `order_id`, `amount`, `currency`, `note` (nulls omitted) |
 
 `reconcile` has the same shape as one item of [orders reconcile](#orders-reconcile). A timeout or Ctrl-C leaves `settled: false` and `note: "wait interrupted"` (for Ctrl-C). `--wait-timeout` takes seconds, `30s`, `5m`, `2h`, or `off`. The default is 30 minutes, capped by the checkout's own `expires_at`.
 
@@ -729,7 +743,7 @@ Source: `cli.rb` (`run_orders_reconcile`), `cli/handoff_reconciler.rb` (`Result#
 | `amount` | integer | Minor units, on `complete`. |
 | `currency` | string | Currency, on `complete`. |
 | `checkout_status` | string | The store's current status, while `pending`. |
-| `note` | string | For example `already settled`, `not a shopper handoff`, or the reconnect error. |
+| `note` | string | For example `already settled`, `not a shopper handoff`, or the reconnect error. On `complete`, how the final total differs from the one at hand-off (either way, another currency, or no total). The shopper may have changed shipping or quantity in the browser, so it isn't an error. |
 
 Keys with no value are omitted.
 

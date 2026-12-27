@@ -18,7 +18,8 @@ RSpec.describe "a REST-only UCP store" do
       "price_range" => { "min" => { "amount" => 2400, "currency" => "USD" } } }
   end
   let(:checkout) do
-    { "id" => "chk_1", "status" => "ready_for_complete", "currency" => "USD", "totals" => [], "links" => [],
+    { "id" => "chk_1", "status" => "ready_for_complete", "currency" => "USD",
+      "totals" => [{ "type" => "total", "amount" => 2400 }], "links" => [],
       "continue_url" => "#{store}/checkout/chk_1",
       "line_items" => [{ "item" => { "id" => "p1" }, "quantity" => 1 }] }
   end

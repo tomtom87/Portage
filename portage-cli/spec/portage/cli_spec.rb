@@ -839,7 +839,7 @@ RSpec.describe Portage::Cli do
       reserve_pending
       settled = Portage::Cli::HandoffReconciler::Result.new(idempotency_key: "portage-buy:shop.example:chk_1",
                                                             settled: true, status: "complete", order_id: "ord_1",
-                                                            amount: 4200, currency: "USD")
+                                                            amount: 4200, currency: "USD", note: "a note")
       allow(Portage::Cli::HandoffReconciler).to receive(:new)
         .and_return(instance_double(Portage::Cli::HandoffReconciler, call: settled))
 
@@ -849,7 +849,8 @@ RSpec.describe Portage::Cli do
       first_event = JSON.parse(lines.first)
       expect(first_event).to include("event" => "handoff", "checkout_id" => "chk_1")
       settled_event = JSON.parse(lines[1])
-      expect(settled_event).to include("event" => "handoff_settled", "result" => "complete", "order_id" => "ord_1")
+      expect(settled_event).to include("event" => "handoff_settled", "result" => "complete", "order_id" => "ord_1",
+                                       "note" => "a note")
       final = JSON.parse(lines[2..].join("\n"))
       expect(final).to include("outcome" => "requires_escalation")
       expect(final["reconcile"]).to include("status" => "complete")
@@ -938,13 +939,13 @@ RSpec.describe Portage::Cli do
       transaction_log.reserve(idempotency_key: "k1", checkout_id: "chk_1", payment_token_ref: nil,
                               settled_by: "shopper")
       result = Portage::Cli::HandoffReconciler::Result.new(idempotency_key: "k1", settled: true, status: "failed",
-                                                           resolution: "expired")
+                                                           resolution: "expired", note: "a note")
       allow(Portage::Cli::HandoffReconciler).to receive(:new)
         .and_return(instance_double(Portage::Cli::HandoffReconciler, call: result))
 
       output = capture_stdout { expect(described_class.run(%w[orders reconcile])).to eq(0) }
 
-      expect(output).to include("k1: failed").and include("resolution: expired")
+      expect(output).to include("k1: failed").and include("resolution: expired").and include("a note")
     end
 
     it "reconciles only the named --checkout" do

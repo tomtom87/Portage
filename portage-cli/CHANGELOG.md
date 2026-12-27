@@ -6,6 +6,12 @@ pre-1.0, so APIs may still shift between minor versions.
 
 ## [Unreleased]
 
+- **Added: a warning when the final total is higher than the one approved.** Once a purchase completes, `buy` compares the store's final total with the quote's (or, without a quote, the checkout's own just before payment) and adds a warning with both amounts if it's higher, in another currency, or missing. The outcome stays `purchased`. `orders reconcile` and `buy --wait` put any difference from the hand-off amount in `note`, which now also shows in the text output, the `handoff_settled` event, the `terminal` channel and the webhook. Issue #204.
+- **Fix: a malformed reply after payment no longer hides the purchase.** `buy` crashed
+  while reading it, so a paid order looked like a failure. It now reports `purchased`,
+  with a warning that the final total couldn't be read.
+- **Changed: `buy` never pays a checkout that has no total.** With `require_approval: off` and no spend cap it could. It now stops with the new `total_unknown` outcome and hands off. Quote runs (`quote_changed`) and spend caps (`policy_blocked`) stop as before.
+
 ## [0.19.0] - 2026-12-24
 
 - **Added: `quote_id` in what `checks` receive.** On a `buy --quote` run, the JSON on stdin now has a top-level `quote_id`, so a check can tie its answer to one single-use quote. Absent on other runs, and never sent to the confidence check's backend.

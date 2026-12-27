@@ -12,10 +12,11 @@ RSpec.describe Portage::Cli::HandoffReconciler do
   end
 
   def reserve_pending(checkout_id: "chk_1", store_url: "https://shop.example", expires_at: nil,
-                      handoff_reason: "requires_escalation")
+                      handoff_reason: "requires_escalation", amount: nil, currency: nil)
     transaction_log.reserve(idempotency_key: "portage-buy:shop.example:#{checkout_id}", checkout_id: checkout_id,
                             payment_token_ref: nil, shop: "shop.example", settled_by: "shopper",
-                            handoff_reason: handoff_reason, store_url: store_url, expires_at: expires_at)
+                            handoff_reason: handoff_reason, store_url: store_url, expires_at: expires_at,
+                            amount: amount, currency: currency)
   end
 
   def stub_checkout(checkout)
@@ -93,6 +94,34 @@ RSpec.describe Portage::Cli::HandoffReconciler do
       record = transaction_log.find("portage-buy:shop.example:chk_1")
       expect(record["status"]).to eq("complete")
       expect(record["amount"]).to eq(4200)
+    end
+
+    # issue #204: a note, not an alarm, since the shopper may have changed
+    # shipping or quantity in the browser.
+    describe "comparing the final total with the one at hand-off" do
+      def settle(totals: [{ "type" => "total", "amount" => 4200 }], currency: "USD", handed_off: 4200)
+        reserve_pending(amount: handed_off, currency: handed_off && "USD")
+        stub_checkout({ "id" => "chk_1", "status" => "completed", "currency" => currency, "totals" => totals })
+        reconciler.call(transaction_log.find("portage-buy:shop.example:chk_1"))
+      end
+
+      it "notes how much more it came to, and tells the notifier" do
+        result = settle(handed_off: 4000)
+
+        note = "The store's final total is 42.00 USD, 2.00 USD more; the total at hand-off was 40.00 USD."
+        expect(result.to_h).to include(settled: true, status: "complete", amount: 4200, note: note)
+        expect(notifier).to have_received(:call).with(hash_including(result: "complete", note: note))
+      end
+
+      it("notes a lower total") { expect(settle(handed_off: 4500).note).to include("3.00 USD less") }
+      it("notes another currency") { expect(settle(currency: "EUR").note).to include("42.00 EUR", "42.00 USD") }
+
+      it "notes a missing total, and still settles complete" do
+        expect(settle(totals: [])).to have_attributes(status: "complete", note: /didn't report a final total/)
+      end
+
+      it("adds no note when they match") { expect(settle.to_h).not_to have_key(:note) }
+      it("adds no note when none was recorded") { expect(settle(handed_off: nil).to_h).not_to have_key(:note) }
     end
 
     it "settles failed on a canceled status" do

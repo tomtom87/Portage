@@ -9,6 +9,7 @@ require_relative "adapter_session"
 require_relative "handoff_spend_mode"
 require_relative "reconcile_notifier"
 require_relative "handoff_only"
+require_relative "final_total"
 require_relative "handoff_reconciler/wire_adapters"
 
 module Portage
@@ -153,21 +154,24 @@ module Portage
       # The store's own reported amount, at settle time — not the
       # handoff-time snapshot on `record` (the shopper may have changed
       # quantity/shipping in the browser; see the plan's "Non-negotiable
-      # constraints").
+      # constraints"). That's also why a difference from the snapshot is a
+      # note, not a warning.
       def settle_complete(record, checkout)
         amount = Portage::Ucp::Support::Totals.amount(checkout["totals"])
         currency = checkout["currency"]
         counts = @spend_mode != "warn"
+        note = FinalTotal.difference(checkout, expected: record["amount"], currency: record["currency"],
+                                               label: "total at hand-off")
 
         updated = @transaction_log.complete(idempotency_key: record["idempotency_key"], status: "complete",
                                             amount: amount, currency: currency, counts_toward_caps: counts)
 
         order_id = record_order(record, checkout)
         record_journal(record, checkout)
-        notify(record, updated, result: "complete", order_id: order_id)
+        notify(record, updated, result: "complete", order_id: order_id, note: note)
 
         Result.new(idempotency_key: record["idempotency_key"], settled: true, status: "complete", order_id: order_id,
-                   amount: amount, currency: currency)
+                   amount: amount, currency: currency, note: note)
       end
 
       # Never blocks the settle above on this — the transaction record is
@@ -199,11 +203,11 @@ module Portage
 
       # Best-effort, same posture as Buy#hand_off's own notifier call — a
       # failed webhook POST never raises out of #call/#reconcile.
-      def notify(record, updated, result:, order_id: nil)
+      def notify(record, updated, result:, order_id: nil, note: nil)
         payload = { event: "checkout_reconciled", result: result, reason: record["handoff_reason"],
                     checkout_id: record["checkout_id"], shop: record["shop"], store_url: record["store_url"],
                     amount: updated["amount"], currency: updated["currency"], order_id: order_id,
-                    resolution: updated["resolution"] }
+                    resolution: updated["resolution"], note: note }
         if result == "complete" && record["handoff_reason"] == "policy_blocked" &&
            @spend_mode != "warn"
           payload[:cap_overridden_by_shopper] =
