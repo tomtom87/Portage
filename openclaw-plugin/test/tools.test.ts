@@ -164,6 +164,21 @@ describe("runTool results", () => {
     expect(s.calls()).toEqual([["ask", "https://s.example", "q", "--json"]]);
   });
 
+  it("passes store_signals, warnings and new outcomes through untouched, whatever the exit code", async () => {
+    const reports = [
+      { outcome: "dry_run", store_signals: { notes: ["Registered 12 days ago."], payee: { status: "changed", changes: [{ what: "shop", was: "a", now: "b" }] } }, check_held: true },
+      { outcome: "purchased", warnings: ["The store's final total is 52.50 USD, 2.50 USD more; the approved total was 50.00 USD."] },
+      { outcome: "total_unknown", checkout_url: "https://s.example/c" },
+      { outcome: "untrusted_connection", checkout_url: null },
+    ];
+    for (const report of reports) {
+      const s = setup({ FAKE_PORTAGE_MODE: "report", FAKE_PORTAGE_REPORT: JSON.stringify(report) });
+      const r = await runTool(s.runner, tool("portage_dry_run"), { offer: "of_1a2b3c" });
+      expect(r.details).toEqual(report);
+      expect(JSON.parse(r.content[0]!.text)).toEqual(report);
+    }
+  });
+
   it("returns an error result (not a throw) for bad input without spawning", async () => {
     const s = setup();
     const r = await runTool(s.runner, tool("portage_find"), { query: "--yes" });
