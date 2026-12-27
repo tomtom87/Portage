@@ -4483,31 +4483,6 @@ agents already handle by pricing again and asking again. The check sits in
 `Cli.buy_from_quote` and `Approve`, which the MCP server and the OpenClaw plugin
 both reach by running the CLI.
 
-## 77. "Purchased." needs the store's word for it (2026-12-27)
-
-`Buy#complete` took every answer to `complete_checkout` except
-`requires_escalation` for a purchase. A stubbed store that declined the card,
-either with a checkout still `incomplete` or with a `ucp.status: "error"` reply,
-was reported as `purchased` and counted against the spending caps.
-
-Two outcomes would have been one too few. UCP's `complete_in_progress` means
-accepted, not final, and an unreadable reply might mean anything. Calling either
-a failure invites a second payment. So `Completion` sorts answers four ways:
-purchased, escalated, failed and pending. A pending one is followed up with
-`get_checkout` for about ten seconds, as UCP asks, and never with a second
-`complete_checkout`.
-
-If it is still pending, the report is `payment_pending`. It counts against the
-caps, uses up the quote and has no `checkout_url`, since a link to pay at is how
-someone pays twice. An empty reply used to be reported as `purchased`, so that a
-real purchase was never hidden. `payment_pending` keeps that without claiming
-more than the store said.
-
-Not done: `orders reconcile` doesn't pick up a pending payment later, because it
-only follows records the shopper settles. `Dispatcher` in `portage-ucp` still
-logs any answer from an adapter as `complete`, so a refused payment on your own
-store through an adapter counts against the caps.
-
 ## 76. A default `lookup_catalog` (2026-12-27)
 
 Only Shopify overrode `Adapter#lookup_catalog`. Six other adapters and
@@ -4537,35 +4512,30 @@ The default omits only what `get_product` answers with `nil`, so an adapter
 that raises on an unknown id fails the whole batch. Wix's did, on a 404; it now
 returns `nil` like the others.
 
-## 79. OpenClaw can ask the person itself (2026-12-27)
+## 77. "Purchased." needs the store's word for it (2026-12-27)
 
-In the OpenClaw plugin, the yes is the model setting `relayed_yes`, so it is only
-as good as the model's asking. OpenClaw's `before_tool_call` hook can return
-`requireApproval`, which stops the call until a person answers in their chat.
-`askBeforeBuying` uses it.
+`Buy#complete` took every answer to `complete_checkout` except
+`requires_escalation` for a purchase. A stubbed store that declined the card,
+either with a checkout still `incomplete` or with a `ucp.status: "error"` reply,
+was reported as `purchased` and counted against the spending caps.
 
-The hook is on `portage_buy_quote`, not `portage_approve`. Buying is where money
-moves, and a quote can reach it without a relayed yes: approved earlier, or under
-a policy that asks for none. So with the setting on, people answer twice, in the
-chat and on the button. Letting the button stand in for the relayed yes would
-need the plugin to record approvals itself.
+Two outcomes would have been one too few. UCP's `complete_in_progress` means
+accepted, not final, and an unreadable reply might mean anything. Calling either
+a failure invites a second payment. So `Completion` sorts answers four ways:
+purchased, escalated, failed and pending. A pending one is followed up with
+`get_checkout` for about ten seconds, as UCP asks, and never with a second
+`complete_checkout`.
 
-The request is built from `portage approve QUOTE_ID --json`, which reports a
-quote and records nothing. The model supplies the quote id and no more. The hook
-hands the same id back, because OpenClaw lets another plugin's hook change it
-after ours has read it. A detail that is missing or odd blocks the call. The
-product name goes last, so text in it can't pass for the total or the store.
+If it is still pending, the report is `payment_pending`. It counts against the
+caps, uses up the quote and has no `checkout_url`, since a link to pay at is how
+someone pays twice. An empty reply used to be reported as `purchased`, so that a
+real purchase was never hidden. `payment_pending` keeps that without claiming
+more than the store said.
 
-It is off by default because OpenClaw blocks a call it has nowhere to ask about,
-which would stop every purchase on such a setup. It doesn't satisfy
-`require_approval: person`: Portage can't see who tapped the button, and an agent
-with a shell could claim that someone had.
-
-`requireApproval` came in March 2026, before our oldest supported gateway,
-2026.5.28. That release allows a 256-character description, not 512, so the
-request stays within 256.
-
-Not done: the plugin hasn't run against a live gateway.
+Not done: `orders reconcile` doesn't pick up a pending payment later, because it
+only follows records the shopper settles. `Dispatcher` in `portage-ucp` still
+logs any answer from an adapter as `complete`, so a refused payment on your own
+store through an adapter counts against the caps.
 
 ## 78. Resale marketplaces: links, and two sources not built (2026-12-27)
 
@@ -4606,6 +4576,36 @@ from any store, is now marked `price_cached` and shown as a cached price that
 needs a new search. The owner chose a label over hiding the price. It still shows
 the old number, so it may not meet eBay's wording. The AI question needs an
 answer from eBay and Discogs.
+
+## 79. OpenClaw can ask the person itself (2026-12-27)
+
+In the OpenClaw plugin, the yes is the model setting `relayed_yes`, so it is only
+as good as the model's asking. OpenClaw's `before_tool_call` hook can return
+`requireApproval`, which stops the call until a person answers in their chat.
+`askBeforeBuying` uses it.
+
+The hook is on `portage_buy_quote`, not `portage_approve`. Buying is where money
+moves, and a quote can reach it without a relayed yes: approved earlier, or under
+a policy that asks for none. So with the setting on, people answer twice, in the
+chat and on the button. Letting the button stand in for the relayed yes would
+need the plugin to record approvals itself.
+
+The request is built from `portage approve QUOTE_ID --json`, which reports a
+quote and records nothing. The model supplies the quote id and no more. The hook
+hands the same id back, because OpenClaw lets another plugin's hook change it
+after ours has read it. A detail that is missing or odd blocks the call. The
+product name goes last, so text in it can't pass for the total or the store.
+
+It is off by default because OpenClaw blocks a call it has nowhere to ask about,
+which would stop every purchase on such a setup. It doesn't satisfy
+`require_approval: person`: Portage can't see who tapped the button, and an agent
+with a shell could claim that someone had.
+
+`requireApproval` came in March 2026, before our oldest supported gateway,
+2026.5.28. That release allows a 256-character description, not 512, so the
+request stays within 256.
+
+Not done: the plugin hasn't run against a live gateway.
 
 ## 80. Orders can be asked about, and a pending payment settled (2026-12-27)
 

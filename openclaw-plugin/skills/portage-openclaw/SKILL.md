@@ -57,7 +57,7 @@ If `portage_check` returns no `store_signals`, the CLI is older than 0.20.0: sug
 | Show or record approval | `portage_approve` | `quote_id`; `relayed_yes` (default false); `view` | optional |
 | Buy the approved quote | `portage_buy_quote` | `quote_id` | optional |
 | Hand the checkout to the user | `portage_handoff` | `offer`, or `store` + `query` + `product_id`; `qty`; `target` (`default`, `print`, `profile`); `wait` | optional |
-| Track the order | `portage_orders_reconcile` | `checkout` | on |
+| Track the order | `portage_orders_reconcile` | `order_id` (shipping), `pending_payment` (after `payment_pending`) or `checkout` (a hand-off) | on |
 | Reorder or restock: what was ordered before | `portage_orders_reconcile`, then `portage_history` | `kind: purchases` | on |
 
 Flow: `portage_doctor`, then `portage_find` or `portage_find_store`, then `portage_check` and `portage_compare` as needed, then `portage_pick` (the user chooses), `portage_dry_run`, `portage_approve`, `portage_buy_quote`. A dry run report with no `quote_id` means there is nothing to approve. For hand-off-only stores, or when the user wants to pay themselves, use `portage_handoff` instead of the approve and buy steps, and give them the `checkout_url`.
