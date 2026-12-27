@@ -6,6 +6,13 @@ pre-1.0, so APIs may still shift between minor versions.
 
 ## [Unreleased]
 
+## [0.20.1] - 2026-12-27
+
+- **Fix: `buy --quote` buys the exact item the quote priced, or nothing.** A quote saved the `--product-id` it was given (often a whole product, or none), and the purchase searched and chose again. If the quoted size sold out, or the store's search order changed, an approved quote could buy another size or another product with no warning. The quote now saves the exact item (`item_id`) and the purchase asks the store for that one only. If it's gone, the run ends in `no_match`, `store_refused` or `checkout_mismatch`.
+- **Changed: quotes saved by older versions can't be bought or approved.** They don't name their exact item, so `buy --quote` and `approve` answer `quote_changed`, even if the quote was already approved. Dry-run again for a new one.
+- **Added: `requested` in dry-run reports.** The exact item asked of the store: `item_id`, `title` and `quantity`.
+- **Fix: a quote is named after the item you asked for.** It took the title of the first line in the checkout, so a free gift listed first would have named the whole purchase in `portage approve`.
+
 ## [0.20.0] - 2026-12-27
 
 - **Added: `check` and `buy --dry-run` report on the store itself.** The new `store_signals` has the domain's age, a lookalike of a store you've used, a returns page, payment services with buyer protection, and PHP or WordPress versions with known holes, with plain-English `notes`. `TRUSTPILOT_API_KEY` adds its Trustpilot rating and `GOOGLE_SAFE_BROWSING_API_KEY` Google's list of suspected dangerous sites; `portage setup` has a new optional step for both, and `portage doctor` says what's available. `portage approve` shows the notes at the terminal. Advice only: nothing is held or blocked.
