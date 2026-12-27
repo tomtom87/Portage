@@ -9,6 +9,10 @@ this project is pre-1.0, so APIs may still shift between minor versions.
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-27
+
+- **Release set:** `portage-ucp-client` 0.10.0, `portage-cli` 0.20.0 and the `buy` plugin 0.13.0. `portage check` and every dry run now report on the store itself (`store_signals`: domain age, lookalike names, a change in who gets paid, returns, outdated software, and Trustpilot and Google Safe Browsing with the user's own keys). `buy` warns when the final total is above the approved one, never pays a checkout without a total, still reports a purchase whose reply is malformed, and stops with `untrusted_connection` on a failed certificate or a plain-http checkout. Every store call follows the configured proxy. `portage-cli` needs this `portage-ucp-client`, so push the client first. The root `Dockerfile` points at `portage-cli` 0.20.0 and `server.json` (0.23.0) at `portage-mcp:0.20.0`; the store image and `server.store.json` stay put. The OpenClaw plugin (0.11.0) picks up the new skill text at its next release. Every other gem is unchanged and not released.
+
 - **The skills know about store signals.** `buy` and `shop-research`, in the `buy` plugin and the OpenClaw plugin, tell agents to pass on what `portage check` and a dry run say about the store, which optional keys add reviews and Google's list, and what to do on `untrusted_connection`.
 - **Docs: a community checks list.** `docs/api/cli-json.md` now lists third-party `checks` that others have written, each linked to the commit we tested, with what it sends and to whom. The first is AIddit's store address check (issue #198). Listed isn't endorsed, and Portage still ships none.
 
