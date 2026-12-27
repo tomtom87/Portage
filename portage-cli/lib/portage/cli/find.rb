@@ -9,7 +9,7 @@ require_relative "agent_profile_url"
 require_relative "probe_cache"
 require_relative "decisions"
 require_relative "user_agent"
-require_relative "handoff_only"
+require_relative "handoff_host"
 
 module Portage
   module Cli
@@ -133,7 +133,7 @@ module Portage
         origin = self.class.store_origin(@store)
         return [] unless origin
 
-        [{ origin: origin, source: "store", handoff_only: @handoff_only.host?(URI.parse(origin).host) }]
+        [{ origin: origin, source: "store", handoff_only: handoff_only?(URI.parse(origin).host) }]
       end
 
       # Keyed by host rather than by full origin: backends routinely hand back
@@ -150,8 +150,10 @@ module Portage
 
         seen[uri.host] = { origin: OfferSources.origin_of(uri.to_s),
                            source: existing ? existing[:source] : backend.name,
-                           handoff_only: @handoff_only.host?(uri.host) }
+                           handoff_only: handoff_only?(uri.host) }
       end
+
+      def handoff_only?(host) = HandoffHost.restricted?(host, handoff_only: @handoff_only)
 
       # Tier C candidates never reach #probe — no UCP request, ever — but
       # still surface in the report's `stores`, `checkout: false`.

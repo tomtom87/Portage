@@ -157,9 +157,9 @@ Most stores don't let a third party complete payment, so `buy` usually builds th
 |---|---|---|
 | A | Opens the checkout in your own browser. You pay. | On |
 | B | A separate Portage browser profile builds the cart, then stops at payment. You pay. | Off (opt in) |
-| C | Hand-off only. Portage opens the page and you buy it yourself. No requests to the site, no scraping, no automation of any kind. | Every Amazon site, plus walmart.com, ebay.com, bestbuy.com and any host you add |
+| C | Hand-off only. Portage opens the page and you buy it yourself. No requests to the site, no scraping, no automation of any kind. | Every Amazon site, plus Walmart, eBay, Best Buy, resale sites (Craigslist, Facebook, Depop, Vinted, Mercari, Poshmark, Grailed, Discogs, Reverb) and any host you add |
 
-Amazon and similar retailers restrict automated purchasing agents in their terms, so Portage never automates them. The Amazon entries are on by default and yours to edit; walmart.com, ebay.com and bestbuy.com are always hand-off only. Details: [tiers](portage-cli/README.md#tiers-how-a-purchase-actually-finishes) and [hand-off targets](portage-cli/README.md#hand-off-targets-and-hand-off-only-hosts).
+Amazon and similar retailers restrict automated purchasing agents in their terms, so Portage never automates them. The Amazon entries are on by default and yours to edit; Walmart, eBay, Best Buy and the resale sites are always hand-off only. Details: [tiers](portage-cli/README.md#tiers-how-a-purchase-actually-finishes) and [hand-off targets](portage-cli/README.md#hand-off-targets-and-hand-off-only-hosts).
 
 ## Safety
 
