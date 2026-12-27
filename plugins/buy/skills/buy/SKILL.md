@@ -1,7 +1,7 @@
 ---
 name: buy
-description: Shop for the user through the `portage` CLI. Finds and compares products across online stores, prices a checkout with a dry run, and buys only after the user approves the exact total, or hands the checkout to the user's browser to pay. Also sets Portage up (shipping, search keys, payment method, spending limits) and tracks orders Portage placed. Use only when the user explicitly asks you to buy, order or reorder an item for them ("buy me...", "order...", "reorder...", "check this out for me"), to set Portage up for buying, or to track an order Portage placed. Not for a price, stock, store or order-history question with no purchase in mind (use the `shop-research` skill), general product advice or comparisons, or a purchase the user makes themselves outside Portage.
-version: 0.13.1
+description: Shop for the user through the `portage` CLI. Finds and compares products across online stores, prices a checkout with a dry run, and buys only after the user approves the exact total, or hands the checkout to the user's browser to pay. Also sets Portage up (shipping, search keys, payment method, spending limits), tracks orders Portage placed, buys something again from a past order, and restocks from a shopping list or a stock CSV. Use only when the user explicitly asks you to buy, order, reorder or restock something for them ("buy me...", "order...", "reorder...", "restock from this list", "check this out for me"), to set Portage up for buying, or to track an order Portage placed. Not for a price, stock, store or order-history question with no purchase in mind (use the `shop-research` skill), general product advice or comparisons, or a purchase the user makes themselves outside Portage.
+version: 0.14.0
 metadata:
   openclaw:
     homepage: https://portage.readthedocs.io/en/latest/
@@ -205,6 +205,10 @@ If the user only wants to know a price, where to get something, whether it's in 
 - `portage orders reconcile [--checkout ID] --json` checks hand-offs the user finished in the browser.
 - `portage buy ... --wait` blocks until a hand-off completes or times out.
 - Report the order and shipping status back to the user.
+
+### Reorders and restock lists
+
+When the user wants something again ("reorder the coffee"), or gives you a shopping list or a stock CSV to restock from, follow [restock.md](restock.md). It says how to find the past order, work out what's low, match pack sizes and avoid ordering twice. Each item is still its own dry run, its own yes to an exact total and its own purchase.
 
 ## 3. Hand-off: how most purchases finish
 
