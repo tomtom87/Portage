@@ -24,6 +24,15 @@ Portage lets an AI agent find and buy things from real online stores for you, an
 
 > **Status:** pre-1.0. APIs may still change between minor versions. Latest release set: 0.29.0 ([changelog](CHANGELOG.md)).
 
+## What you can do with it
+
+- **Find and buy.** Search stores for something, see real offers, get the exact total, and approve it. `portage find`, `portage buy`
+- **Watch a price.** Say what you want to pay and hear when a store gets there. It never buys. `portage watch` ([guide](https://portage.readthedocs.io/en/latest/price-watch/))
+- **Track an order.** Shipments, tracking links and refunds, where the store shares them. `portage orders status`
+- **Hunt secondhand and collectables.** Vinyl, trainers, furniture and more across eBay, Discogs, Craigslist, Depop, Vinted and others, as links you open yourself. `portage find --secondhand`
+- **Compare and check.** The same item at other stores, and what's known about a store before you pay. `portage compare`, `portage check`
+- **Use any agent.** Claude Code, OpenClaw, Hermes, Codex, Cursor, or any MCP client.
+
 ## Quickstart
 
 Two ways in: let Claude shop for you with the `buy` plugin, or run the `portage` CLI yourself. Both use the same CLI and take about five minutes.
@@ -75,7 +84,7 @@ A listing in the Claude plugin directory is coming. Until then, this marketplace
 ### Other agents: Codex, Cursor, OpenCode and more
 
 <!-- other-agents-start -->
-The `buy` skill is a plain [`SKILL.md`](https://github.com/tomtom87/Portage/blob/main/plugins/buy/skills/buy/SKILL.md) file, so any agent that loads skills and can run commands on your machine can use it. Install the CLI and run `portage setup` first, as above. The plugin carries a second skill, [`shop-research`](https://github.com/tomtom87/Portage/blob/main/plugins/buy/skills/shop-research/SKILL.md): read-only, for price, stock, store and order questions with no purchase in mind, and it hands over to `buy` to buy. Install it next to `buy` the same way.
+The `buy` skill is a plain [`SKILL.md`](https://github.com/tomtom87/Portage/blob/main/plugins/buy/skills/buy/SKILL.md) file, so any agent that loads skills and can run commands on your machine can use it. Install the CLI and run `portage setup` first, as above. The plugin carries a second skill, [`shop-research`](https://github.com/tomtom87/Portage/blob/main/plugins/buy/skills/shop-research/SKILL.md): read-only, for price, stock, store and order questions and price watches, with no purchase in mind, and it hands over to `buy` to buy. Install it next to `buy` the same way.
 
 - **With [dotagents](https://github.com/getsentry/dotagents)** (Codex, Cursor, OpenCode): one command installs the plugin into `~/.agents/` and generates each agent's plugin or skill files.
 
@@ -137,7 +146,13 @@ portage find --query "burton snowboards" --json
 portage buy "burton snowboards" --max-price 600 --dry-run --json
 ```
 
-`find` works with no keys. Its default search, DuckDuckGo's keyless API, resolves brand and store names ("burton snowboards") but not open-ended queries ("waterproof hiking boots"). For those, add a Brave or Google search key: `portage setup` asks, and [search backends](portage-cli/README.md#search-backends) has the details. `buy` without a store URL lists offers and, in a terminal, lets you pick one. `--dry-run` shows the real total and never charges.
+`find` works with no keys. Its default search, DuckDuckGo's keyless API, resolves brand and store names ("burton snowboards") but not open-ended queries ("waterproof hiking boots"). For those, add a Brave search key, or an Exa one, which Portage asks first: `portage setup` asks, and [search backends](portage-cli/README.md#search-backends) has the details. **Using Google search keys?** Google ends that API on 2027-01-01, so switch to one of these. `buy` without a store URL lists offers and, in a terminal, lets you pick one. `--dry-run` shows the real total and never charges.
+
+To wait for a better price, take an offer's ref from `find` and set a target. Then run `portage watch check` once a day, from cron or your agent's scheduler ([how](portage-cli/README.md#watch-a-price)):
+
+```bash
+portage watch add --offer of_1a2b3c --target 450
+```
 
 With a store URL, `buy` goes straight to that store's `/.well-known/ucp` manifest:
 
@@ -191,7 +206,15 @@ usage: portage buy <url> --query "..." [--qty N] [--payment-token TOKEN]
        portage buy --offer REF [--qty N] [--yes] [--dry-run] ...
        portage buy --quote QUOTE_ID --yes [--json] ...
        portage buy --query "..." [--store URL] [--max-price N] [--limit N] ...
-       portage find --query "..." [--max-price N] [--limit N] [--json]
+       portage find --query "..." [--secondhand] [--max-price N] [--limit N] [--json]
+       portage find --store URL --query "..." [--max-price N] [--json]  (one store, live, read-only)
+       portage watch add --offer REF --target N [--json]  (tell me when it costs N or less; never buys)
+       portage watch add --query "..." --target N --currency CUR [--store URL [--product-id ID]] [--json]
+       portage watch check [WATCH_ID] [--json]  (look now; run it from cron or your agent's scheduler)
+       portage watch list [--json]
+       portage watch remove WATCH_ID [--json]
+       portage ask <url> "question" [--product-id ID ...] [--conversation ID] [--json]
+                                    (ask a store a question, read-only; only where it offers ask)
        portage compare <url> --product-id ID [--id VALUE ...] [--results N]
                               [--max-price N] [--json]
        portage check <url> [--json]
@@ -213,6 +236,9 @@ usage: portage buy <url> --query "..." [--qty N] [--payment-token TOKEN]
                            [--velocity-count N --velocity-window-seconds N]
                            [--allow HOST ...] [--clear-allowlist]
                            [--require-approval person|any|off]  (lowering asks at a terminal)
+       portage orders list [--query Q] [--limit N] [--json]
+       portage orders status ORDER_ID [--json]  (ask the store where an order is, read-only)
+       portage orders status --checkout CHECKOUT_ID [--json]  (settle a payment_pending purchase)
        portage orders reconcile [--checkout ID] [--json]
        portage index build [--sources a,b] [--queries FILE] [--dry-run] [--export DIR] [--json]
        portage index refresh [--sources a,b] [--queries FILE] [--dry-run] [--export DIR] [--json]
@@ -231,9 +257,10 @@ usage: portage buy <url> --query "..." [--qty N] [--payment-token TOKEN]
        portage setup [--json]  (interactive wizard on a TTY; --json/no TTY: today's doctor report)
        portage generate adapter NAME [--dir DIR]
        portage generate agent-profile [--out FILE] [--key-out FILE] [--rotate]
+       portage mcp  (MCP server on stdio for the shopper's agent; read-only and quotes only)
        portage --version
 
-     proxy flags (buy/find/compare/doctor/payment enroll):
+     proxy flags (buy/find/watch check/ask/compare/check/doctor/payment enroll):
        [--proxy URL] [--proxy-mode forward|gateway] [--proxy-header "Name: value"]
        [--no-proxy HOSTS] [--proxy-route ROUTE=URL|direct] [--proxy-chain URL,URL,...]
        [--proxy-passthrough HEADER] [--proxy-ca FILE] [--no-env-proxy]

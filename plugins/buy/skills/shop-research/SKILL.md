@@ -1,6 +1,6 @@
 ---
 name: shop-research
-description: Research products and stores for the user through the `portage` CLI without buying anything. Looks up what something costs, where to get it, whether it's in stock, what Portage knows about a store (whether it can be bought from automatically, what it supports, the business details and policy links it publishes, when the local index last saw it), and what the user ordered through Portage. It is read-only. It searches, checks stores and reads order history, and never creates a cart, a checkout or a payment. Use when the user asks how much something is, where they can get it, whether it's in stock, what a store is like, whether a store ships to them or what its returns policy is, what they ordered through Portage and where it is, or to be told when a price drops. It reports what the store itself publishes and never vouches for a store. When the user wants to buy, order or reorder, switch to the `buy` skill.
+description: Research products and stores for the user through the `portage` CLI without buying anything. Looks up what something costs, where to get it, whether it's in stock, what Portage knows about a store (whether it can be bought from automatically, what it supports, the business details and policy links it publishes, when the local index last saw it), what the user ordered through Portage, and when a price drops to what they want to pay. It is read-only. It searches, checks stores and reads order history, saves price watches on this computer, and never creates a cart, a checkout or a payment. Use when the user asks how much something is, where they can get it, whether it's in stock, what a store is like, whether a store ships to them or what its returns policy is, what they ordered through Portage and where it is, or to be told when a price drops. It reports what the store itself publishes and never vouches for a store. When the user wants to buy, order or reorder, switch to the `buy` skill.
 version: 0.15.0
 metadata:
   openclaw:
@@ -19,13 +19,13 @@ metadata:
         description: "Brave Search API key for open-ended product queries. The user sets it in `~/.portage/.env` themselves, never in chat; only portage reads it, and the agent never reads or prints its value."
       - name: GOOGLE_CSE_KEY
         required: false
-        description: "Google Programmable Search API key, used with GOOGLE_CSE_CX for open-ended product queries. The user sets it in `~/.portage/.env` themselves, never in chat; only portage reads it, and the agent never reads or prints its value."
+        description: "Google Programmable Search API key, used with GOOGLE_CSE_CX for open-ended product queries until Google ends that API on 2027-01-01. The user sets it in `~/.portage/.env` themselves, never in chat; only portage reads it, and the agent never reads or prints its value."
       - name: GOOGLE_CSE_CX
         required: false
         description: "Google Programmable Search engine id, used with GOOGLE_CSE_KEY. The user sets it in `~/.portage/.env`; only portage reads it, and the agent never reads or prints its value."
       - name: EXA_API_KEY
         required: false
-        description: "Exa API key, optional, for resale marketplace links in portage find --secondhand (a Brave or Google key also works). The user sets it in `~/.portage/.env` themselves, never in chat; only portage reads it, and the agent never reads or prints its value."
+        description: "Exa API key, optional: web search for open-ended product queries and for resale marketplace links, asked before Brave when set. The user sets it in `~/.portage/.env` themselves, never in chat; only portage reads it, and the agent never reads or prints its value."
       - name: TRUSTPILOT_API_KEY
         required: false
         description: "Trustpilot API key, for a store's rating in portage check and dry runs. The user sets it in `~/.portage/.env` themselves, never in chat; only portage reads it, and the agent never reads or prints its value."
@@ -73,7 +73,7 @@ You answer the user's questions about products, stores and their own Portage ord
 
 ## 1. The commands you may run
 
-Only these. Each one reads, or saves only Portage's own local search history:
+Only these. Each one reads, or saves only Portage's own local search history and price watches:
 
 | Question | Command |
 |---|---|
@@ -86,6 +86,7 @@ Only these. Each one reads, or saves only Portage's own local search history:
 | What did I order or search for through Portage? | `portage history --json` |
 | Which orders have an `order_id` to ask about? | `portage orders list [--query "<item, store or order id>"] --json` (local records only) |
 | Where is my order? | `portage orders status ORDER_ID --json` (needs `portage-cli` `0.21.0`) |
+| Tell me when it costs N or less | `portage watch add --offer REF --target N --json`, `portage watch check --json`, `portage watch list --json`, `portage watch remove ID --json` (needs `portage-cli` `0.21.0`) |
 | Is Portage set up? | `portage doctor --json` |
 
 **Never run** `portage buy` (with or without `--dry-run`, which creates a real checkout at the store), `approve`, `pick --choose`, `pick --compare`, `payment`, `policy set`, `setup`, `browser import`, `index build`, `index refresh`, `index add`, `index remove`, `history clear`, `orders reconcile` (it settles order records and can send notifications) or `orders status --checkout` (it can change what counts against the spending caps). If the user asks for one of those, it belongs to the `buy` skill or to the user: say so.
@@ -94,10 +95,10 @@ Only these. Each one reads, or saves only Portage's own local search history:
 
 **Prices, where to buy, stock.** Run `portage find --query "<item>" --json` and read `offers[]`. Each offer has `offer_ref`, `store`, `product_id`, `title`, `amount` (minor units), `currency`, `checkout`, `source` and `url`. `find` asks the stores live, so its prices and availability are current as of that call. Say which stores had it and at what price. If nothing came back, say so. Don't guess a price.
 
-- DuckDuckGo needs no key but only resolves brand and entity queries ("burton snowboard"). Open-ended queries ("waterproof hiking boots") need `BRAVE_SEARCH_API_KEY`, or `GOOGLE_CSE_KEY` with `GOOGLE_CSE_CX`, in `~/.portage/.env`. **The user types keys in themselves. Never ask them to paste a key into chat.**
+- DuckDuckGo needs no key but only resolves brand and entity queries ("burton snowboard"). Open-ended queries ("waterproof hiking boots") need `BRAVE_SEARCH_API_KEY` or `EXA_API_KEY` in `~/.portage/.env`; Exa is asked first when both are set. If doctor has a `google_search` finding, tell the user once that Google ends its search API on 2027-01-01 and they need one of these instead. **The user types keys in themselves. Never ask them to paste a key into chat.**
 - Retailer offer sources are optional official APIs that add offers from big retailers to `find`: `WALMART_AFFILIATE_API_KEY`, `EBAY_BROWSE_ACCESS_TOKEN` (with `EBAY_MARKETPLACE_ID`), `BESTBUY_API_KEY`, `ETSY_LISTINGS_API_KEY` and `AMAZON_CREATORS_ACCESS_TOKEN` (with `AMAZON_CREATORS_MARKETPLACE`). Same rule: the user sets them in `~/.portage/.env`, and you never read or print their values.
 - **Cached prices.** `price_cached: true` on a saved offer (from `pick` or `history`) means its price is over six hours old. Call it a cached price, never the current one, and run the search again to refresh it.
-- **Used, vintage or collectable items** (vinyl, trainers, instruments, furniture): add `--secondhand`. It finds listings on Craigslist, Facebook Marketplace, Depop, Vinted, Mercari, Poshmark, Grailed, Discogs, Reverb and eBay, and needs the user's own Brave, Google or Exa key (each search can cost them a little, so use it only when they want secondhand). Those offers are links with `unverified: true` and no `amount`. Say that the price and condition (for a record, the media and sleeve grade) are on the listing and that it may already be sold. A price or bid in the title isn't a price to quote: an auction's current bid isn't what it will sell for. Never open these sites, buy, bid or message a seller there.
+- **Used, vintage or collectable items** (vinyl, trainers, instruments, furniture): add `--secondhand`. It finds listings on Craigslist, Facebook Marketplace, Depop, Vinted, Mercari, Poshmark, Grailed, Discogs, Reverb and eBay, and needs the user's own Brave or Exa key (each search can cost them a little, so use it only when they want secondhand). Those offers are links with `unverified: true` and no `amount`. Say that the price and condition (for a record, the media and sleeve grade) are on the listing and that it may already be sold. A price or bid in the title isn't a price to quote: an auction's current bid isn't what it will sell for. Never open these sites, buy, bid or message a seller there.
 
 **Showing offers as product cards.** When an offer has a `product` field, it is the store's own UCP product as served: `title`, `media[]` (first image only), `options[]` (for example Size: S, M, L), `variants[]`, `handle`, `url`. Together with the offer's `amount`, `currency` and `store`, that is a card. Show each offer as one:
 - Image (`product.media[0].url`), title, price, store host and a link (`url`).
@@ -144,16 +145,17 @@ Only these. Each one reads, or saves only Portage's own local search history:
 
 **Where is my order?** Get the `order_id` from `portage orders list --json`, then run `portage orders status ORDER_ID --json`. On `order_status`, give each line's `status`, any `shipments[]` (carrier, `tracking_number`, `tracking_url`) and any `adjustments[]` (refunds, returns), with `asked_at`, as the store's own statement. `store_refused` is common, because many stores want the user signed in: give them `permalink_url`. If `portage --help` doesn't list `orders status`, or the order has no `order_id`, point them to the store's confirmation email.
 
-**Watch a price.** When the user wants to hear about a price drop, agree on the item, the store (or an open search) and a target price with its currency. Then set up a task on your host's own scheduler. If your host has none, say so, and offer to check whenever they ask.
+**Watch a price.** When the user wants to hear about a price drop, use `portage watch` (needs `portage-cli` `0.21.0`; check `portage --help`). Agree the item and a target price first.
 
-- Portage stores nothing about a watch. Put everything in the scheduled task's own text: the item, its `product_id` and size, the store URL, the target and currency, and these rules.
-- Once a day is enough. Never every few minutes: each run is a live request to the store.
-- Each run: `portage find --store URL --query "<product title>" --json`, or `portage find --query "<item>" --json` for an open search. For one item, match its `product_id`. `amount` is in minor units and is the cheapest variant's price, so for one size read that variant's own price in `product.variants[]`.
-- Compare only in the target's currency. If the store answers in another one, say so and don't convert.
-- `--max-price` suits an open search. Leave it off when watching one item, or "too dear" looks the same as "gone".
-- At or below the target, tell the user the item, store, price, link and time, and that shipping and tax aren't included. Then stop the watch, unless they asked to keep it.
-- If the item isn't in the results, or the store didn't answer (`stores` is empty), that isn't a price drop. Don't say it's sold out or swap in another product. Try again at the next run, and tell the user after three misses in a row.
+1. **Save it.** Run `portage find`, let the user pick the offer, then `portage watch add --offer REF --target N --json`. `N` is in ordinary money (`45` or `45.50`) in the offer's own currency. For one size, use `--store URL --query "<product title>" --product-id <that variant's id> --target N --currency CUR` instead. For the cheapest at any store, give only `--query`, `--target` and `--currency`, and warn that it can match the wrong thing.
+2. **Schedule it.** Nothing runs by itself. Set up a task on your host's own scheduler that runs `portage watch check --json` once a day and reports hits. One task covers every watch. If your host has no scheduler, say so and offer the user the cron line and notification settings from `https://portage.readthedocs.io/en/latest/price-watch/`. Don't edit their crontab yourself unless they ask.
+3. **Each run,** read `watches[]`. Only `outcome: hit` is a price drop: tell the user the item, store, price, link and time, and that shipping and tax aren't included. The watch then ends by itself. For anything else say nothing, unless `misses` reaches 3: then tell them Portage can't see that price, and why (`message`). `not_found` doesn't mean sold out, so don't say so or swap in another product.
+
+- `portage watch list --json` shows them, and `portage watch remove ID --json` stops one. Remove one only when the user asks.
+- Once a day is enough. Never every few minutes: each check is a live request to the store.
+- Amazon, eBay and the other hand-off-only sites can't be watched. Portage never contacts them.
 - **A watch never buys, quotes or approves.** A hit is only a message. If the user then wants it, start again with the `buy` skill: agreeing to a target price isn't approval to buy.
+- On an older `portage` with no `watch`, offer to check the price whenever they ask, or suggest the upgrade.
 
 ## 3. Hand-off-only retailers: never fetch, scrape or drive
 

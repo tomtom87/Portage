@@ -14,6 +14,9 @@ approve every payment. It ships as a command-line tool (`portage`), a Claude Cod
 | You want to… | Read |
 |---|---|
 | Buy something through Claude or another agent | [Quickstart](getting-started/quickstart.md), then the [buy plugin](skills/buy.md) |
+| Hear when a price drops | [Watch a price](price-watch.md) |
+| Track an order | [`portage orders status`](cli-reference.md#orders-status) |
+| Find secondhand and collectable items | [`portage find --secondhand`](cli-reference.md#retailer-offer-sources) |
 | Build an agent that shops through Portage | [Agentic flow tutorial](agentic-flow.md), then the [CLI JSON reference](api/cli-json.md) |
 | Call a store's UCP endpoint from Ruby | [Walkthrough](walkthrough.md) and the [`portage-ucp-client` API](api/portage-ucp-client.md) |
 | Let agents buy from your store | [Serving `/.well-known/ucp`](well-known-ucp.md), [`portage-ucp` API](api/portage-ucp.md), [security hooks](security-hooks.md) |

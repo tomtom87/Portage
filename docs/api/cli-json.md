@@ -114,7 +114,7 @@ Searches for stores that speak UCP, asks each what it stocks, and returns ranked
 
 With `--store URL`, no search backend or retailer offer source runs. Only that one store's catalogue is searched, live and read-only (catalogue search only, never a cart or checkout), so it is the way to re-check an index hit's price and stock. The report has the same shape: `candidates` and `stores` hold that single origin (`source: "store"`), offers carry `offer_ref`, and `search_id` is saved, so `pick` and `buy --offer` work on them. `URL` must be http(s) (a bare host is read as https); anything else is a usage error (exit `1`, usage on stderr), as is a missing `--query`. A hand-off-only host is never fetched: it appears in `stores` with `handoff_only: true`, there are no offers, and `message` says so. A store that doesn't speak UCP gives no offers and a `message` saying so. Exit codes are unchanged: `0` with offers, `1` without.
 
-`--secondhand` also searches resale marketplaces (Craigslist, Facebook Marketplace, Depop, Vinted, Mercari, Poshmark, Grailed, Discogs, Reverb and eBay) through the first of Exa, Brave and Google that you have a key for and that finds something. Without any key, `message` says which to set. Its offers have `source: "secondhand"`, `unverified: true`, a title and a link, and no `amount`, `currency` or `product_id`. Portage never opens the listings, so a link can be stale and a one-off item may already be sold. `--max-price` can't filter them. `--secondhand` is ignored with `--store`.
+`--secondhand` also searches resale marketplaces (Craigslist, Facebook Marketplace, Depop, Vinted, Mercari, Poshmark, Grailed, Discogs, Reverb and eBay) through the first of Exa, Brave and (until 2027-01-01) Google that you have a key for and that finds something. Without any key, `message` says which to set. Its offers have `source: "secondhand"`, `unverified: true`, a title and a link, and no `amount`, `currency` or `product_id`. Portage never opens the listings, so a link can be stale and a one-off item may already be sold. `--max-price` can't filter them. `--secondhand` is ignored with `--store`.
 
 Source: `cli/find.rb` (`report`, `offer`, `store_summaries`), `cli.rb` (`run_find`)
 
@@ -509,6 +509,47 @@ Nothing is waited on for `--dry-run`, or when the report has no `handoff` and `c
 `reconcile` has the same shape as one item of [orders reconcile](#orders-reconcile). A timeout or Ctrl-C leaves `settled: false` and `note: "wait interrupted"` (for Ctrl-C). `--wait-timeout` takes seconds, `30s`, `5m`, `2h`, or `off`. The default is 30 minutes, capped by the checkout's own `expires_at`.
 
 Source: `cli.rb` (`wait_for_handoff`, `emit_wait_event`), `cli/handoff_waiter.rb`, `cli/handoff_wait_timeout.rb`
+
+## watch
+
+`portage watch add --offer REF --target N --json`
+
+`portage watch add --query "..." --target N --currency CUR [--store URL [--product-id ID]] --json`
+
+`portage watch check [WATCH_ID] --json`, `watch list --json`, `watch remove WATCH_ID --json`
+
+Price watches. No subcommand buys, quotes or approves. `check` searches live, once per watch. How to schedule it: [Watch a price](../price-watch.md).
+
+Exit code `0` when the command did what was asked, including a `check` with no hits. `1` for a usage error, an unknown id, a bad target or a damaged `~/.portage/watches.json`, with the reason on stderr and nothing on stdout.
+
+`add` and `remove` print the watch. `list` prints `{ "watches": [...] }`.
+
+| Watch field | Type | Meaning |
+|---|---|---|
+| `id` | string | `w_` and eight hex digits. |
+| `query`, `store`, `product_id` | string or null | What to look for. `store: null` searches any store. `product_id` can be a product or one variant. |
+| `target`, `currency` | integer, string | The price wanted, in minor units. |
+| `status` | string | `active`, or `hit` once you've been told. Only active watches are checked by a plain `check`. |
+| `misses` | integer | Checks in a row with no usable price. |
+| `created_at`, `checked_at` | integer | Unix seconds. |
+| `last_amount`, `last_outcome` | integer, string | From the last check. |
+
+`check` prints `{ "hits": 1, "watches": [...] }`, one result per watch. Fields with no value are left out.
+
+| Result field | Type | Meaning |
+|---|---|---|
+| `id`, `query`, `store`, `product_id`, `target`, `currency` | | As in the watch. `store` is where the offer was found. |
+| `outcome` | string | `hit`, `above_target`, `out_of_stock`, `not_found`, `no_price`, `other_currency`, `store_unavailable`, `failed` or `checked_recently`. Only `hit` is a price drop. |
+| `amount` | integer | The price found, in minor units, before shipping and tax. |
+| `title`, `url` | string | The offer, on `hit` and `above_target`. The store's own text: untrusted. |
+| `offer_ref` | string | On `hit`: works with `buy --offer`. |
+| `misses` | integer | As in the watch. |
+| `message` | string | Why there was no price. |
+| `notify_error` | string | On `hit`: the webhook failed, so the watch stays active. |
+
+A hit also POSTs `event: "price_watch_hit"`, a one-line `text`, and the fields above to `PORTAGE_NOTIFY_WEBHOOK_URL`.
+
+Source: `cli/watches.rb`, `cli/price_watch.rb`, `cli/watch_verdict.rb`
 
 ## ask
 
@@ -945,7 +986,7 @@ Source: `cli/doctor.rb` (`Finding`, `call`), `cli.rb` (`report_doctor`), `cli/in
 | `level` | string | `warning` or `info`. Only warnings affect the exit code. |
 | `details` | object | Structured data for some checks. Omitted otherwise. |
 
-Check names seen in a default run: `install`, `runtime`, `adapters`, `path`, `env_file`, `seller`, `agent_profile`, `index`, `handoff`, `retailer_offer_sources`. Warnings can also come from `authenticator`, `rate_limiter`, `signing_keys`, `payment_handlers`, `decision_backend`, `user_agent`, `shipping`, `proxy`, `proxy_routes`, `proxy_reachability`, `proxy_credentials`, `proxy_payment_intercept` and `capability:<name>`. `search_backend` is `info`.
+Check names seen in a default run: `install`, `runtime`, `adapters`, `path`, `env_file`, `seller`, `agent_profile`, `index`, `handoff`, `retailer_offer_sources`. `google_search` appears only with Google search keys set, and says that API ends on 2027-01-01. Warnings can also come from `authenticator`, `rate_limiter`, `signing_keys`, `payment_handlers`, `decision_backend`, `user_agent`, `shipping`, `proxy`, `proxy_routes`, `proxy_reachability`, `proxy_credentials`, `proxy_payment_intercept` and `capability:<name>`. `search_backend` is `info`.
 
 The seller checks (`authenticator`, `rate_limiter`, `signing_keys`, `payment_handlers`) only run with `--require` or `--adapter`. Without them a `seller` info finding says they were skipped.
 
@@ -1135,7 +1176,7 @@ Source: `portage-cli/exe/portage`, `cli/dot_env.rb`, `cli/setting.rb`
 | `PORTAGE_ENV_FILE` | Path of the env file to load instead of `~/.portage/.env`. |
 | `PORTAGE_HANDOFF_TARGET` | Default `--handoff-target`: `default`, `print`, `profile`, or `agent:<name>`. An unknown value is a usage error (`invalid_option`). |
 | `PORTAGE_AUTO_OPEN_CHECKOUT` | `1`, `true` or `yes` opens `https` checkout URLs in the default browser. Overridden by `--auto-open` / `--no-auto-open`. |
-| `PORTAGE_NOTIFY_WEBHOOK_URL` | Webhook POSTed on each hand-off. Overridden by `--notify-webhook`. |
+| `PORTAGE_NOTIFY_WEBHOOK_URL` | Webhook POSTed on each hand-off and each price watch hit. Overridden by `--notify-webhook`. |
 | `PORTAGE_PAYMENT_TOKEN` | Headless payment token. When the OS keychain or secret service is unavailable, this is the only source, and `payment list` returns `[]`. |
 | `PORTAGE_AGENT_PROFILE` | URL of your agent profile. Stores verify it before answering. Without it, `agent_profile_missing` or a fallback to the repo's published profile (see `doctor`). |
 | `PORTAGE_DECISION_BACKEND` | Names the confidence-gate backend. Overridden by `--decision-backend`. |
@@ -1143,15 +1184,16 @@ Source: `portage-cli/exe/portage`, `cli/dot_env.rb`, `cli/setting.rb`
 | `PORTAGE_ABORT_ON_CHECKOUT_MISMATCH` | Deprecated and ignored. A mismatch always becomes the `checkout_mismatch` outcome. |
 | `PORTAGE_HANDOFF_SPEND_MODE` | `block` (default), `warn` or `precheck`. |
 | `PORTAGE_HANDOFF_WAIT_TIMEOUT` | Default for `--wait-timeout`. |
-| `PORTAGE_RECONCILE_NOTIFY` | Channels for reconcile notifications. |
+| `PORTAGE_RECONCILE_NOTIFY` | Channels for reconcile and price watch notifications. |
 | `PORTAGE_WEBMCP_CHECKOUT_MODE` | `express_stop` (default) or `token` (gives `webmcp_token_unsupported`). |
 | `PORTAGE_WEBMCP_AUTOFILL` | `approve` turns autofill on (a per-run prompt still applies). |
 | `PORTAGE_SHIP_COUNTRY`, `PORTAGE_SHIP_REGION`, `PORTAGE_SHIP_POSTAL_CODE`, `PORTAGE_CURRENCY`, `PORTAGE_LANGUAGE` | Buyer context sent with catalog and checkout calls. Set at least `PORTAGE_SHIP_COUNTRY`. |
 | `PORTAGE_SHIP_STREET`, `PORTAGE_SHIP_EXTENDED`, `PORTAGE_SHIP_CITY`, `PORTAGE_SHIP_FIRST_NAME`, `PORTAGE_SHIP_LAST_NAME`, `PORTAGE_SHIP_PHONE` | With street, city, country and postal code, a full shipping address. A partial address counts as none. |
 | `PORTAGE_USER_AGENT` | Outbound `User-Agent`. A value with a newline is a `doctor` warning. |
 | `PORTAGE_STORES` | Comma-separated extra stores for `find`. |
-| `BRAVE_SEARCH_API_KEY`, `GOOGLE_CSE_KEY` + `GOOGLE_CSE_CX` | Real web search for `find` and `buy` without a URL, and for `find --secondhand`. Google ends its API on 2027-01-01. |
-| `EXA_API_KEY` | Optional. Resale marketplace links for `find --secondhand`. Exa charges per search. Check [its terms](https://exa.ai/assets/Exa_Labs_Terms_of_Service.pdf) before you use it. |
+| `BRAVE_SEARCH_API_KEY` | Real web search for `find` and `buy` without a URL, for open-search price watches, and for `find --secondhand`. The main web search without an Exa key. |
+| `GOOGLE_CSE_KEY` + `GOOGLE_CSE_CX` | The same, asked last. Ignored from 2027-01-01, when Google ends its API. |
+| `EXA_API_KEY` | The same, asked before Brave when set. Exa charges per search. Check [its terms](https://exa.ai/assets/Exa_Labs_Terms_of_Service.pdf) before you use it. |
 | `TRUSTPILOT_API_KEY` | Optional. Adds the store's Trustpilot rating to [store signals](#store-signals). |
 | `GOOGLE_SAFE_BROWSING_API_KEY` | Optional. Adds Google's list of suspected dangerous sites to store signals. Google's terms allow non-commercial use only. |
 | `PORTAGE_PROXY`, `PORTAGE_PROXY_MODE`, `PORTAGE_PROXY_HEADERS`, `PORTAGE_NO_PROXY`, `PORTAGE_PROXY_CA` | Proxy settings. See the [CLI reference](../cli-reference.md). |

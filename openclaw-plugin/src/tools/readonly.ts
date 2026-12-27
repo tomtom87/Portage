@@ -17,7 +17,7 @@ export const readonlyTools: ToolSpec[] = [
   },
   {
     name: "portage_find",
-    description: `Search for products across stores when the user has not named one. Params: query, optional max_price, limit and secondhand. secondhand also searches resale marketplaces (eBay, Craigslist, Depop, Vinted, Discogs and others) for used or collectable items, with the user's own Brave, Google or Exa key; those offers are links only, with unverified: true and no price, and may already be sold. Returns offers[] (offer_ref like of_1a2b3c, store, product_id, title, amount in minor units, currency, url) and a search_id for portage_pick. Show offers with their urls; do not pick a store for the user. Read-only, buys nothing. ${UNTRUSTED}`,
+    description: `Search for products across stores when the user has not named one. Params: query, optional max_price, limit and secondhand. secondhand also searches resale marketplaces (eBay, Craigslist, Depop, Vinted, Discogs and others) for used or collectable items, with the user's own Brave or Exa key; those offers are links only, with unverified: true and no price, and may already be sold. Returns offers[] (offer_ref like of_1a2b3c, store, product_id, title, amount in minor units, currency, url) and a search_id for portage_pick. Show offers with their urls; do not pick a store for the user. Read-only, buys nothing. ${UNTRUSTED}`,
     parameters: Type.Object({
       query: Type.String({ description: "What to search for." }),
       max_price: Type.Optional(Type.Number({ exclusiveMinimum: 0, description: "Maximum price." })),

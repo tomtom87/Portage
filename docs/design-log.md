@@ -4687,3 +4687,33 @@ Not done: old records aren't converted. A cap the wizard saved in JPY is still
 100 times too high, and looks the same as one set on purpose with `policy set`,
 so the changelog asks people to set it again. A quote saved in JPY by 0.20.1
 keeps its number too, and should be dry-run again.
+
+## 82. Price watches, and Exa or Brave instead of Google (2026-12-27)
+
+`portage watch` replaces a page of skill text that had each agent rebuild a watch
+from `find`. What it does and says is in the CLI README. The choices behind it:
+
+- **No background process.** `watch check` runs once and exits, and cron or the
+  agent's scheduler calls it. A daemon would need installing, supervising and
+  upgrading on every platform.
+- **It can't buy.** A hit saves the offer and says how to price it. There is no
+  "buy at this price" option: a target isn't approval of a total.
+- **One `--product-id` for products and variants.** Shopify's catalogue offers
+  already carry a variant id there, so a second flag would be wrong half the time.
+- **A damaged `watches.json` stops the command.** The other local files treat one
+  as empty, which is fine for a cache. Here the next `add` would erase every watch.
+- **A hit whose webhook failed stays active.** Otherwise it would end unseen.
+- **A zero price is no price.** Stores use it for "contact us".
+
+`spec/portage/cli/watch_fuzz_spec.rb` throws random arguments, damaged files and
+malformed store replies at it (`FUZZ_RUNS=20000` for a long run). It found the
+file being emptied before a save that then failed, and that one store's malformed
+price stopped all of `find`. `OfferSources.usable_price` fixes the second for every
+caller.
+
+Google ends its Custom Search JSON API on 2027-01-01, so `GoogleCse#available?` is
+false from that date and the class can go in the next release. `SearchBackends.web`
+is the one ordered list (Exa, Brave, Google) for both `find` and `--secondhand`, and
+each stops at the first that answers, because these searches cost money.
+
+Not done: a watch tool for the MCP server and the OpenClaw plugin.

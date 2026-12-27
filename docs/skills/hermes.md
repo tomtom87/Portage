@@ -64,4 +64,4 @@ YOLO mode and `approvals.mode: off` skip that Hermes prompt. They don't change P
 
 ## Scheduled tasks
 
-A Hermes cron job runs with nobody there to say yes. Keep scheduled jobs to searches, price checks and order status, and set `require_approval` to `person` first so that a job can't approve a purchase for you.
+A Hermes cron job runs with nobody there to say yes. Keep scheduled jobs to searches, order status and price watches (`portage watch check --json`, which never buys: see [Watch a price](../price-watch.md)), and set `require_approval` to `person` first so that a job can't approve a purchase for you.

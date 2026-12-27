@@ -138,6 +138,7 @@ nav:
       - Quickstart: getting-started/quickstart.md
       - Agentic flow tutorial: agentic-flow.md
       - CLI usage tutorial: cli-usage-tutorial.md
+      - Watch a price: price-watch.md
       - Walkthrough (Ruby client): walkthrough.md
       - CLI reference: cli-reference.md
   - Concepts:
