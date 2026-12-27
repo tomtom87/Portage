@@ -9,7 +9,6 @@ this project is pre-1.0, so APIs may still shift between minor versions.
 
 ## [Unreleased]
 
-- **Known issue: totals in currencies without cents show too low.** `portage` always assumes two decimals, so a store's 5,000 JPY total shows as "50.00 JPY". Check the price on the store's page before you approve one.
 - **Track an order.** `portage orders status ORDER_ID` asks the store where an order is: shipments, tracking links, refunds. Many stores may refuse without a sign-in, and then you get the order's own page when Portage has it. `--checkout` settles a purchase whose payment was never confirmed, without paying again. The `buy` and `shop-research` skills, the MCP server and the OpenClaw plugin use it. `shop-research` can also watch a price on your agent's own scheduler; it only sends a message and never buys.
 - **Secondhand and collectables.** `portage find --secondhand` finds listings on eBay, Craigslist, Facebook Marketplace, Depop, Vinted, Mercari, Poshmark, Grailed, Discogs and Reverb, with your own Brave, Google or Exa key. Links only: Portage never contacts those sites, and you buy on the page. Google ends its search API on 2027-01-01.
 - **Old prices say so.** A saved price over six hours old shows as a cached price that needs a new search.
