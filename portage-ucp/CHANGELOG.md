@@ -6,6 +6,8 @@ pre-1.0, so APIs may still shift between minor versions.
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-27
+
 - **Fixed: `lookup_catalog` works on every adapter that implements `get_product`.** `Adapter#lookup_catalog` raised `NotImplementedError`, and only Shopify overrode it, so the tool failed on the Wix, WooCommerce, BigCommerce, Magento, Etsy and Instagram adapters and on `ReferenceAdapter`, all of which advertise catalog. The default now calls `get_product` once per distinct id, in request order, and omits the ones that return `nil`; other errors propagate. It accepts at most 20 distinct ids (`Adapter::LOOKUP_BATCH_LIMIT`) and raises the new `RequestTooLargeError` above that, which `Mcp::Server` answers with JSON-RPC `-32602`. Adapters that override `lookup_catalog` are unaffected (design-log §76).
 - **Added: `Support::Amounts.exponent(currency)`,** the number of decimals ISO 4217 gives a currency: 0 for JPY and KRW, 3 for KWD, 2 for the rest and for a missing or unknown one. UCP defines every amount by it.
 - **Fix: amounts in currencies without two decimals.** `Amounts.decimal_to_minor` takes an optional `currency` and `Amounts.money` uses its own, so ¥5000 is `5000`, not `500000`. `Amounts.subunits_to_minor` takes an optional `currency` and `divisor`, for platforms that send integers on their own scale. Without the new arguments both work as before.
