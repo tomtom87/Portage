@@ -1,7 +1,7 @@
 ---
 name: buy
 description: Shop for the user through the `portage` CLI. Finds and compares products across online stores, prices a checkout with a dry run, and buys only after the user approves the exact total, or hands the checkout to the user's browser to pay. Also sets Portage up (shipping, search keys, payment method, spending limits), tracks orders Portage placed, buys something again from a past order, and restocks from a shopping list or a stock CSV. Use only when the user explicitly asks you to buy, order, reorder or restock something for them ("buy me...", "order...", "reorder...", "restock from this list", "check this out for me"), to set Portage up for buying, or to track an order Portage placed. Not for a price, stock, store or order-history question with no purchase in mind (use the `shop-research` skill), general product advice or comparisons, or a purchase the user makes themselves outside Portage.
-version: 0.14.1
+version: 0.15.0
 metadata:
   openclaw:
     homepage: https://portage.readthedocs.io/en/latest/
