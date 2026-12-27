@@ -1,7 +1,7 @@
 ---
 name: buy
 description: Shop for the user through the `portage` CLI. Finds and compares products across online stores, prices a checkout with a dry run, and buys only after the user approves the exact total, or hands the checkout to the user's browser to pay. Also sets Portage up (shipping, search keys, payment method, spending limits) and tracks orders Portage placed. Use only when the user explicitly asks you to buy, order or reorder an item for them ("buy me...", "order...", "reorder...", "check this out for me"), to set Portage up for buying, or to track an order Portage placed. Not for a price, stock, store or order-history question with no purchase in mind (use the `shop-research` skill), general product advice or comparisons, or a purchase the user makes themselves outside Portage.
-version: 0.13.0
+version: 0.13.1
 metadata:
   openclaw:
     homepage: https://portage.readthedocs.io/en/latest/
@@ -176,7 +176,7 @@ If the user only wants to know a price, where to get something, whether it's in 
 - Run `portage buy --offer REF --dry-run --json`. (With a store URL instead: `portage buy <store> --query "<item>" --product-id ID [--qty N] --dry-run --json`.)
 - Show the user the real total, shipping and taxes from the report, and every `store_signals.notes` line ("About the store itself" above).
 - If the report has `checkout_mismatch: true`, the store's checkout doesn't match what was asked for (see `warnings`). Tell the user: a real buy of that checkout will stop with `checkout_mismatch`.
-- If the report has `check_held: true`, one of the user's own checks objected (`decisions.checks`: `check` and `error`). Show them what it said, as that check's statement, before asking for approval. A real buy may stop with `check_held`, or go straight to a hand-off without asking the check again.
+- If the report has `check_held: true`, one of the user's own checks objected (`decisions.checks`: `check` and `error`). Show them what it said, as that check's statement, before asking for approval. A real buy may stop with `check_held`, or hand the checkout to the user to review and pay themselves, in which case the check isn't run a second time.
 - The report carries `quote_id`. A quote pins the store, product, quantity and total you showed. Keep it for step 5. Quotes don't expire, and each is used once. If the report has no `quote_id`, there's nothing to approve: say so.
 
 **Step 5: approve, then buy.**
@@ -185,6 +185,7 @@ If the user only wants to know a price, where to get something, whether it's in 
   - `require_approval: any` (check `portage policy show --json`): after an explicit yes, relay it with `portage approve QUOTE_ID --relayed-yes --json`, which returns `outcome: "approved"`.
   - `require_approval: off`: the CLI won't ask, so you must. Get the user's explicit yes to the total, then buy. Suggest `any` or `person` instead.
   - `require_approval: person`: don't relay. Ask the user to run `portage approve QUOTE_ID` in their own terminal and type yes there. A `--relayed-yes` isn't recorded under `person` and just returns `needs_approval` again. Wait until they say they've done it.
+- **The approved total is the limit.** Right before paying, Portage reads the store's live checkout again. If its total is above the approved one, missing or in another currency, it stops with `quote_changed` and nothing is paid. The store makes the charge itself, so Portage can't lock the amount on the store's side. If the user would rather check the final amount and pay in their own browser, hand the checkout over instead (section 3).
 - Then buy: `portage buy --quote QUOTE_ID --yes --json`.
   - `needs_approval` again: the approval didn't count (not approved yet, or `person` needs the user's own). Go back to the `approve` step, don't re-run the dry run.
   - `quote_changed`: the price rose since the quote (`quoted_total` and `current_total`, minor units). Nothing was bought. Show both, run a fresh `--dry-run` for a new quote, and ask again.
@@ -196,7 +197,7 @@ If the user only wants to know a price, where to get something, whether it's in 
 - `buy ... --yes` with no approved quote no longer buys under `any` or `person`: it dry-runs and returns `needs_approval` with a `quote_id`. Don't pass `--yes` to skip the approval; it won't.
 
 **Step 6: branch on `outcome`.**
-- Only `purchased` means bought. Show its `warnings`: the store's final total can come out above the one they approved.
+- Only `purchased` means bought. Show its `warnings`. Portage also compares the store's receipt with the approved total and warns if they differ to the user's cost: the store changed the amount after Portage's last check, and the user didn't approve that. Follow [outcomes.md](outcomes.md#final-total).
 - Every hand-off outcome carries a `checkout_url` for the user. `decisions` explains which gate held it: each gate's `reason` is a string naming the cause, or null when that gate passed.
 - The full table, including the pick and approve outcomes and their exit codes, is in [outcomes.md](outcomes.md#pick-and-approve).
 

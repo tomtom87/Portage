@@ -33,7 +33,17 @@ A `dry_run` report carries a `quote_id`. That's what `portage approve` and `buy 
 | `checkout_mismatch` | The checkout doesn't match what was asked for (item, qty, unit price, currency, or an extra priced line nobody asked for, such as an add-on or something already in the store's cart; a free extra line is allowed). Any mismatch stops a real run before payment, always. Nothing was bought and the quote is spent. On a WebMCP store whose own tool opens checkout (Shopify), the cart was built but checkout was never opened and nothing was autofilled; `checkout_url` is the store's cart page | Show `warnings`. Don't proceed: dry-run again for a new quote and ask the user again. |
 | `store_refused` | The store rejected the request | Give `checkout_url` if one is present. |
 
-Always read `warnings`, whatever the outcome. On `purchased`, one can say the store's final total is above the approved total, in another currency, or missing: tell the user both amounts. The money has already moved, so don't cancel, dispute or buy again unless they ask. On a `dry_run`, a mismatch stays in `warnings` and the report also carries `checkout_mismatch: true`: a real run of that checkout will stop with `checkout_mismatch`. Tell the user before they approve. No setting turns that stop off. A WebMCP dry run against such a store builds no cart, so it can't flag a mismatch; the real run checks the cart and stops there.
+Always read `warnings`, whatever the outcome. On `purchased`, see [Final total](#final-total). On a `dry_run`, a mismatch stays in `warnings` and the report also carries `checkout_mismatch: true`: a real run of that checkout will stop with `checkout_mismatch`. Tell the user before they approve. No setting turns that stop off. A WebMCP dry run against such a store builds no cart, so it can't flag a mismatch; the real run checks the cart and stops there.
+
+## Final total
+
+A `--quote` run never pays more than the user approved, as far as Portage can see. Just before payment it reads the store's live checkout, and a total that is higher, missing or in another currency stops it with `quote_changed`. Nothing is paid, and a new total needs a new quote and a new yes.
+
+The store makes the charge, so Portage also checks the receipt. If the store reports a higher total than the approved one, another currency or no total, `purchased` carries a warning. The user didn't approve that difference, so treat it as a problem with the store:
+
+- Tell the user straight away, with both amounts.
+- Suggest they check the store's order confirmation and what their card or payment provider was charged. If those are higher too, their options are the store's support or returns page, then their payment provider.
+- Don't cancel, dispute or buy again yourself unless they ask.
 
 ## Can't buy here
 
