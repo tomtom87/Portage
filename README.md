@@ -168,6 +168,10 @@ These rules hold in every tier, for the CLI and the plugin:
 - **Your browser's secrets stay closed.** Portage never reads your browser's password, cookie or autofill stores, and never attaches to your default browser profile.
 - **No CAPTCHA or bot-wall bypass.** Portage reports it and hands off.
 - **Spending caps.** `portage policy set` adds per-transaction, rolling and velocity caps and a store allowlist.
+- **No surprise totals.** A checkout with no total is never paid. If the store's final total comes out above the one you approved, Portage tells you.
+- **https only.** Portage won't buy from a store whose certificate fails or that takes checkouts over plain http. It stops, and opens nothing.
+- **It tells you about the store first.** `portage check` and every dry run say how old the store's domain is, whether its name looks like a store you've bought from, whether the account that gets paid has changed, and more. With your own Trustpilot and Google Safe Browsing keys, it adds the store's rating and Google's list of dangerous sites. This is advice: it never blocks a purchase, and no warnings doesn't mean a store is safe. See [store signals](docs/api/cli-json.md#store-signals).
+- **Add your own checks.** Portage can run any check you approve before it pays, and a check can only stop a purchase. [Community checks](docs/api/cli-json.md#community-checks) lists ones other people have written.
 
 Portage is open-source software provided as-is, without warranty of any kind ([MIT](LICENSE)). How you use it on any site, and compliance with that site's terms, is your responsibility. Report security issues as described in [`SECURITY.md`](SECURITY.md).
 
@@ -237,7 +241,7 @@ usage: portage buy <url> --query "..." [--qty N] [--payment-token TOKEN]
 
 | Package | Version | For | What it does | Docs |
 |---|---|---|---|---|
-| `buy` plugin | 0.12.0 | Shoppers | Claude Code plugin that shops through `portage`, plus a read-only shop-research skill | [buy skill](docs/skills/buy.md), [shop-research skill](docs/skills/shop-research.md) |
+| `buy` plugin | 0.13.0 | Shoppers | Claude Code plugin that shops through `portage`, plus a read-only shop-research skill | [buy skill](docs/skills/buy.md), [shop-research skill](docs/skills/shop-research.md) |
 | [`portage-cli`](portage-cli/) | 0.20.0 | Shoppers | The `portage` command | [CLI reference](portage-cli/README.md), [tutorial](docs/cli-usage-tutorial.md) |
 | [`shop-via-ucp`](skills/shop-via-ucp/SKILL.md) skill | – | Agent builders | Buy through a store's UCP endpoint, with or without `portage` | [skill page](docs/skills/shop-via-ucp.md) |
 | [`browse-via-ucp`](skills/browse-via-ucp/SKILL.md) skill | – | Agent builders | Read-only: a store's manifest, catalog and whether it supports automated buying | [skill page](docs/skills/browse-via-ucp.md) |

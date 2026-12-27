@@ -36,7 +36,9 @@ Portage builds what it can, then opens the checkout for you to pay.
 Hard rules, in every tier: card data never passes through Portage; nothing is bought
 without your explicit yes; Portage never reads your browser's password, cookie or
 autofill stores or attaches to your default browser profile; and it never solves or
-bypasses a CAPTCHA. Portage is open-source software provided as-is, without warranty of
+bypasses a CAPTCHA. It buys only over https, never pays a checkout that has no total, and
+tells you [what it knows about the store](api/cli-json.md#store-signals) before you pay.
+Portage is open-source software provided as-is, without warranty of
 any kind (MIT). How you use it on any site, and compliance with that site's terms, is your
 responsibility. Details: [CLI reference § Tiers](cli-reference.md#tiers-how-a-purchase-actually-finishes)
 and [Security](security.md).
@@ -45,7 +47,7 @@ and [Security](security.md).
 
 | Package | Version | For | What it does | Docs |
 |---|---|---|---|---|
-| `buy` plugin | 0.12.0 | Shoppers | Claude Code plugin that shops through `portage`, plus a read-only shop-research skill | [buy skill](skills/buy.md), [shop-research skill](skills/shop-research.md) |
+| `buy` plugin | 0.13.0 | Shoppers | Claude Code plugin that shops through `portage`, plus a read-only shop-research skill | [buy skill](skills/buy.md), [shop-research skill](skills/shop-research.md) |
 | `portage-cli` | 0.20.0 | Shoppers, agent builders | The `portage` command | [CLI reference](cli-reference.md), [tutorial](cli-usage-tutorial.md), [JSON reference](api/cli-json.md) |
 | `shop-via-ucp` skill | – | Agent builders | Buy through a store's UCP endpoint, with or without `portage` | [skill](skills/shop-via-ucp.md) |
 | `browse-via-ucp` skill | – | Agent builders | Read-only: a store's manifest, catalog and whether it supports automated buying | [skill](skills/browse-via-ucp.md) |

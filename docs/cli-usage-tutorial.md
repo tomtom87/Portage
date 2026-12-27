@@ -66,6 +66,9 @@ platform and a next step. It sends plain GET requests only, never contacts a
 hand-off-only host, and exits `0` only for `automated` and `webmcp`. Add `--json`
 for the full report, and see [Checking any store](checking-any-store.md).
 
+It also says what it knows about the store itself, such as a newly registered domain or
+a change in who gets paid. Read those notes before you buy.
+
 ## Search only — no charge
 
 ```bash

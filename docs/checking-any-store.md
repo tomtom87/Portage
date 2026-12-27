@@ -23,6 +23,12 @@ portage check your-shop.example --json
 
 `check` sends plain GET requests only and never builds a cart. A hand-off-only host is not contacted at all. WebMCP tools exist only on a live page, so `check` reads them from a tab your Portage browser profile already has open on that store (`portage browser profile open --url URL`); it never launches a browser. Without one, or without `portage-ucp-webmcp` installed, `webmcp.status` is `skipped` and `reason` says why.
 
+### What it says about the store
+
+The report also covers the store itself, in `store_signals`: how old its domain is, whether its name is close to a store you've bought from, whether the account that gets paid has changed since last time, its returns policy, and PHP or WordPress versions with known holes. Every `portage buy --dry-run` has the same. Two optional keys, which `portage setup` asks for, add the store's Trustpilot rating and Google's list of dangerous sites.
+
+`notes` says what's worth knowing in plain English. It is advice: it never blocks a purchase or changes `verdict`, and no notes doesn't mean a store is safe. The fields, and what is sent to whom, are in [Store signals](api/cli-json.md#store-signals). To have a check stop a purchase, add [your own or a community one](api/cli-json.md#community-checks).
+
 ## With `portage-ucp-check` (library only)
 
 If you only have the core gem, `portage-ucp-check` is a small CLI, shipped with the core gem, for the question this whole documentation set has been building toward: "does this store need portage-ucp at all, and if so, which adapter?"
