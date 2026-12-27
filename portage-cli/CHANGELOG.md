@@ -6,6 +6,8 @@ pre-1.0, so APIs may still shift between minor versions.
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-27
+
 - **Added: `check` and `buy --dry-run` report on the store itself.** The new `store_signals` has the domain's age, a lookalike of a store you've used, a returns page, payment services with buyer protection, and PHP or WordPress versions with known holes, with plain-English `notes`. `TRUSTPILOT_API_KEY` adds its Trustpilot rating and `GOOGLE_SAFE_BROWSING_API_KEY` Google's list of suspected dangerous sites; `portage setup` has a new optional step for both, and `portage doctor` says what's available. `portage approve` shows the notes at the terminal. Advice only: nothing is held or blocked.
 - **Added: a warning when who gets paid at a store has changed.** Portage remembers the checkout server and the shop and gateway account ids in a store's UCP manifest and notes a change, as after a hijacked domain.
 - **Added: `buy` stops with `untrusted_connection` when a store's https certificate fails.** It used to carry on to `dead_end` and tell you to visit the store yourself. Nothing is sent and nothing is opened.
