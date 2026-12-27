@@ -6,6 +6,8 @@ pre-1.0, so APIs may still shift between minor versions.
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-28
+
 - **Changed: `portage index build` and `refresh` no longer sweep Shopify's catalogue.** Shopify's usage guidelines rule out bulk harvesting and standing product databases. By default they now read only your `stores.yml`; `--sources shopify_catalog` still runs the sweep if you name it. `find` searches the catalogue live as before. Entries you already have stay until you remove them. `--queries` needs that source, and says so.
 - **Changed: the published store list is rebuilt from Wikidata.** The old one came from Shopify's catalogue, which may not be republished. The new list is 41 well-known brands whose own sites support UCP, such as Anker, Fender and Leatherman, and no products. `find` uses it when you name one. Your copy is now replaced once it is a week old, not only when `portage doctor` or `index refresh` runs.
 - **Changed: `find` takes up to 10 offers from Shopify's live catalogue,** up from 5, and asks once more when the catalogue answers with an internal error. Such a search used to come back empty.
