@@ -13,7 +13,7 @@ module Portage
         class SearchKeys < EnvKeysStep
           FIELDS = {
             "BRAVE_SEARCH_API_KEY" => "Brave Search API key",
-            "EXA_API_KEY" => "Exa API key (optional, used first when set)"
+            "EXA_API_KEY" => "Exa API key"
           }.freeze
 
           def title = "Search API keys"
@@ -22,14 +22,15 @@ module Portage
           private
 
           def intro
-            "DuckDuckGo's free API is already active and needs no key, but only resolves a " \
-              "specific brand/product name. Set Brave's key for real open-ended search, and to find " \
-              "used items on resale sites (find --secondhand). If you set Exa's, Portage asks Exa first " \
-              "and Brave only when Exa finds nothing. Google is ending its search API on 2027-01-01, so " \
-              "it's no longer offered here. No key is echoed back; Enter keeps whatever's already set."
+            "Add one key here for good results. Without one, Portage searches only Shopify's catalogue, stores " \
+              "it already knows and exact brand names, and can't look for used items (find --secondhand).\n\n  " \
+              "Brave: https://api-dashboard.search.brave.com\n  " \
+              "Exa:   https://exa.ai\n\n" \
+              "One is enough. With both, Portage asks Exa first, and Brave if Exa finds nothing. Either may charge " \
+              "per search. Keys aren't shown as you type; Enter keeps what's already set."
           end
 
-          def unchanged_message = "Left search API keys unchanged."
+          def unchanged_message = "Search keys unchanged. Run `portage setup` any time to add one."
           def secret?(_var) = true
         end
       end

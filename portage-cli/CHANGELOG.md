@@ -6,6 +6,8 @@ pre-1.0, so APIs may still shift between minor versions.
 
 ## [Unreleased]
 
+- **Changed: `portage setup` and `portage doctor` say plainly that a Brave or Exa key gives better results,** and setup links to where to get one.
+
 ## [0.23.0] - 2026-12-28
 
 - **Changed: `portage index build` and `refresh` no longer sweep Shopify's catalogue.** Shopify's usage guidelines rule out bulk harvesting and standing product databases. By default they now read only your `stores.yml`; `--sources shopify_catalog` still runs the sweep if you name it. `find` searches the catalogue live as before. Entries you already have stay until you remove them. `--queries` needs that source, and says so.
