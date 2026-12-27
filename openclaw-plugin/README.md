@@ -51,6 +51,31 @@ Set these under the plugin's config in OpenClaw:
 |---|---|---|
 | `portageBin` | `portage` | Path or name of the `portage` executable. It must be `portage` itself, or a path ending in `/portage`: the plugin refuses to start anything else. |
 | `timeoutSeconds` | `120` | Per-call timeout. Index builds and `--wait` hand-offs get a longer fixed ceiling of their own. Raise it if you run several slow `checks` (each may take 30 seconds). |
+| `askBeforeBuying` | `false` | Before every purchase, OpenClaw asks you to approve or deny it in your chat. See [below](#approve-or-deny-each-purchase-in-your-chat). |
+
+## Approve or deny each purchase in your chat
+
+By default the agent asks for your yes in the chat and passes it on. Turn on `askBeforeBuying` and OpenClaw also asks you itself, right before each purchase, so the last yes comes from you and not from the agent:
+
+```bash
+openclaw config set plugins.entries.portage.config.askBeforeBuying true
+```
+
+Restart the gateway if it doesn't pick the change up. The request shows the item, store, quantity and total from Portage's saved quote, never from what the agent says. If the quote can't be read, the purchase is blocked and you aren't asked. Your choices are allow once or deny. There is no "always allow": one yes covers one purchase. If you deny, or don't answer within 5 minutes, nothing is bought.
+
+It is an extra step, not a replacement. Your spending policy and `require_approval` still apply, and tapping approve does not count as `require_approval: person`, which still needs a yes in your own terminal. It covers `portage_buy_quote` only, so it can't stop an agent with shell access from running `portage` directly.
+
+Where you can answer, [according to OpenClaw](https://docs.openclaw.ai/tools/exec-approvals-advanced):
+
+| Where | How |
+|---|---|
+| Discord, Slack, Telegram, QQ bot, Google Chat | Buttons, once the channel has approvers set |
+| OpenClaw's Web UI and terminal UI | In the app |
+| Matrix | Reactions |
+| WhatsApp, Signal | Reactions, only when `approvals.plugin` sends requests there |
+| Microsoft Teams and other chats | Type the `/approve` command shown in the request |
+
+Leave the setting off if you have none of these. With nowhere to ask, OpenClaw blocks the purchase, and that includes scheduled runs and one-off command-line runs. To send requests to a particular chat, see [plugin permission requests](https://docs.openclaw.ai/plugins/plugin-permission-requests).
 
 ## Tools
 

@@ -71,8 +71,15 @@ describe("manifest", () => {
 
 describe("config", () => {
   it("defaults and sanitises", () => {
-    expect(resolveConfig(undefined)).toEqual({ portageBin: "portage", timeoutSeconds: 120 });
-    expect(resolveConfig({ portageBin: "", timeoutSeconds: -3 })).toEqual({ portageBin: "portage", timeoutSeconds: 120 });
-    expect(resolveConfig({ portageBin: "/x/portage", timeoutSeconds: 5 })).toEqual({ portageBin: "/x/portage", timeoutSeconds: 5 });
+    expect(resolveConfig(undefined)).toEqual({ portageBin: "portage", timeoutSeconds: 120, askBeforeBuying: false });
+    expect(resolveConfig({ portageBin: "", timeoutSeconds: -3 })).toEqual({ portageBin: "portage", timeoutSeconds: 120, askBeforeBuying: false });
+    expect(resolveConfig({ portageBin: "/x/portage", timeoutSeconds: 5 })).toEqual({ portageBin: "/x/portage", timeoutSeconds: 5, askBeforeBuying: false });
+  });
+
+  it("turns askBeforeBuying off only when it is absent or false", () => {
+    expect(resolveConfig({ askBeforeBuying: false }).askBeforeBuying).toBe(false);
+    for (const v of [true, "true", "false", 1, {}]) expect(resolveConfig({ askBeforeBuying: v }).askBeforeBuying).toBe(true);
+    const manifest = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "openclaw.plugin.json"), "utf8"));
+    expect(manifest.configSchema.properties.askBeforeBuying).toMatchObject({ type: "boolean", default: false });
   });
 });

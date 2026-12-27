@@ -37,6 +37,8 @@ If `portage_check` returns no `store_signals`, the CLI is older than 0.20.0: sug
 - `portage_browser_import` with `confirm: true` needs the user's explicit approval of the previewed import. Without it, the tool is a dry run: show them `kept[]` (domains only) and ask.
 - Under `require_approval: person` (see `portage_policy_show`) a relayed yes doesn't count. Ask the user to run `portage approve QUOTE_ID` in their own terminal.
 - `portage_buy_quote` is the only tool that can spend money. Use it only on a quote the user approved.
+- If the user turned on the plugin's `askBeforeBuying` setting (off by default), OpenClaw asks them to approve or deny when you call `portage_buy_quote`: with buttons on Discord, Slack, Telegram, QQ bot and Google Chat, reactions or a typed `/approve` elsewhere. It is an extra step, so still get their yes and use `portage_approve` first; it never replaces a `person` approval.
+- If they deny it, don't answer in time, or the call is blocked because nothing can show the request, nothing was bought. Say so and stop. Don't retry, use another tool or shell instead, or turn the setting off; only the user decides that.
 
 ## Step to tool
 
