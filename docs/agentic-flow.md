@@ -91,7 +91,7 @@ approval policy or the saved quotes.
       "type": "object",
       "properties": {
         "query": { "type": "string" },
-        "max_price": { "type": "integer", "description": "Minor units, e.g. 60000 for $600.00" }
+        "max_price": { "type": "number", "description": "Major units of the offer's currency, e.g. 600 for $600.00 or 60000 for ¥60,000" }
       },
       "required": ["query"]
     }
@@ -200,8 +200,9 @@ end
 ```
 
 `ask_person_to_approve` is your UI: show the title, store and total from the `summary`
-(`total_display`, or `total` in minor units of `currency`), with its `url` as a link, and
-wait for an explicit yes. Under `--require-approval person` a relayed yes isn't recorded (see
+(`total_display`, or `total` in minor units of `currency`, which aren't always hundredths:
+`5000` in JPY is ¥5000), with its `url` as a link, and wait for an explicit yes. Under
+`--require-approval person` a relayed yes isn't recorded (see
 [the approval policy](#the-approval-policy)), so there your tool should instead ask the
 person to run `portage approve QUOTE_ID` in their own terminal.
 

@@ -84,6 +84,20 @@ RSpec.describe Portage::Ucp::WooCommerce::Mapper do
                                     ])
     end
 
+    # The shop's "number of decimals" setting, not ISO 4217's: a yen shop on
+    # the default 2 sends "500000" for ¥5000.
+    it "rescales from currency_minor_unit to the currency's own exponent" do
+      [["JPY", 2, 1], ["JPY", 0, 100], ["KWD", 2, 1000], ["KWD", 3, 100], ["USD", 2, 100], ["USD", 0, 10_000]]
+        .each do |currency, minor_unit, units|
+          node["items"].first["prices"].merge!("price" => "500", "currency_minor_unit" => minor_unit)
+          node["totals"].merge!("currency_code" => currency, "currency_minor_unit" => minor_unit)
+          cart = described_class.cart(node, id: "tok_1")
+
+          expect(cart.totals.map(&:amount)).to eq([10, 1, 11].map { |n| n * units })
+          expect(cart.line_items.first.item.price).to eq(5 * units)
+        end
+    end
+
     it "sets Checkout status and id from the caller, and omits links once completed" do
       checkout = described_class.checkout(node, id: "tok_1", status: "completed", site_url: "https://shop.example")
 
@@ -129,6 +143,17 @@ RSpec.describe Portage::Ucp::WooCommerce::Mapper do
                                   Portage::Ucp::Total.new(type: "total", amount: 1100)])
       expect(order.line_items.first.status).to eq("fulfilled")
       expect(order.line_items.first.quantity).to eq({ original: 2, total: 2, fulfilled: 2 })
+    end
+
+    # UCP amounts are ISO 4217 minor units: no decimals for JPY, three for KWD.
+    it "scales every amount by the currency's own exponent" do
+      { "USD" => 100, "JPY" => 1, "KWD" => 1000 }.each do |currency, units|
+        order = described_class.order(node.merge("currency" => currency), site_url: "")
+
+        expect(order.totals.map(&:amount)).to eq([10, 11].map { |n| n * units })
+        line = order.line_items.first
+        expect([line.item.price, *line.totals.map(&:amount)]).to eq([5, 10, 10].map { |n| n * units })
+      end
     end
 
     it "threads a caller-supplied checkout_id through, same as Portage::Ucp::Shopify::Mapper.order" do

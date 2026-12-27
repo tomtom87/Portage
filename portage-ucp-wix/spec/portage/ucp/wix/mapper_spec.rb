@@ -83,6 +83,17 @@ RSpec.describe Portage::Ucp::Wix::Mapper do
                                     ])
     end
 
+    # UCP amounts are ISO 4217 minor units: no decimals for JPY, three for KWD.
+    it "scales every amount by the currency's own exponent" do
+      { "USD" => 100, "JPY" => 1, "KWD" => 1000 }.each do |currency, units|
+        cart = described_class.cart(node.merge("currency" => currency))
+
+        expect(cart.totals.map(&:amount)).to eq([10, 1, 11].map { |n| n * units })
+        line = cart.line_items.first
+        expect([line.item.price, *line.totals.map(&:amount)]).to eq([5, 10, 10].map { |n| n * units })
+      end
+    end
+
     it "sets Checkout status from the caller rather than any Wix field, and includes required links" do
       checkout = described_class.checkout(node, status: "completed")
 
@@ -117,6 +128,17 @@ RSpec.describe Portage::Ucp::Wix::Mapper do
       expect(order.line_items.first.status).to eq("fulfilled")
     end
 
+    # UCP amounts are ISO 4217 minor units: no decimals for JPY, three for KWD.
+    it "scales every amount by the currency's own exponent" do
+      { "USD" => 100, "JPY" => 1, "KWD" => 1000 }.each do |currency, units|
+        order = described_class.order(node.merge("currency" => currency))
+
+        expect(order.totals.map(&:amount)).to eq([10, 10].map { |n| n * units })
+        line = order.line_items.first
+        expect([line.item.price, *line.totals.map(&:amount)]).to eq([5, 10, 10].map { |n| n * units })
+      end
+    end
+
     it "defaults checkout_id to an empty string when Wix doesn't return one" do
       node.delete("checkoutId")
 
@@ -126,11 +148,11 @@ RSpec.describe Portage::Ucp::Wix::Mapper do
     it "derives partial/processing/removed line item status from fulfillmentStatus" do
       shared = { "price" => { "amount" => "5.00" }, "catalogReference" => {}, "productName" => {} }
       partial = described_class.order_line_item(shared.merge("id" => "l1", "quantity" => 3,
-                                                             "fulfillmentStatus" => "PARTIALLY_FULFILLED"))
+                                                             "fulfillmentStatus" => "PARTIALLY_FULFILLED"), "USD")
       processing = described_class.order_line_item(shared.merge("id" => "l2", "quantity" => 3,
-                                                                "fulfillmentStatus" => "NOT_FULFILLED"))
+                                                                "fulfillmentStatus" => "NOT_FULFILLED"), "USD")
       removed = described_class.order_line_item(shared.merge("id" => "l3", "quantity" => 3,
-                                                             "fulfillmentStatus" => "CANCELED"))
+                                                             "fulfillmentStatus" => "CANCELED"), "USD")
 
       expect(partial.status).to eq("partial")
       expect(processing.status).to eq("processing")

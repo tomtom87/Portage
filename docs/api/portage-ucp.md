@@ -147,7 +147,7 @@ Source: `portage-ucp/lib/portage/ucp/adapter.rb`, `portage-ucp/lib/portage/ucp/c
 
 All value objects are `Data.define` classes in `Portage::Ucp`. Constructors take keyword arguments. Most response objects have `to_wire_h`, which returns a string-keyed hash. Optional attributes default as shown.
 
-Amounts inside `Total`, `Item` and `LineItem` are bare integers in minor units (cents for USD). The parent object's `currency` applies.
+Amounts inside `Total`, `Item` and `LineItem` are bare integers in ISO 4217 minor units: cents for USD, whole yen for JPY, thousandths for KWD. The parent object's `currency` applies. An adapter converts with `Support::Amounts.decimal_to_minor(amount, currency)`.
 
 Catalog:
 

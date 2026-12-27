@@ -11,7 +11,8 @@ Source: `portage-cli/lib/portage/cli.rb`, `portage-cli/lib/portage/cli/*.rb`
 - `--json` writes to stdout. Most commands print one pretty-printed JSON value. Some print an array, not an object (`doctor`, `orders list`, `orders reconcile`, `payment list`).
 - `buy --wait --json` is the exception. It streams one-line JSON events first, then the final report. See [buy --wait](#buy-wait-ndjson-stream).
 - Branch on `outcome` (buy) or on `error` (browser commands). Never branch on `message`.
-- Money is an integer in minor units (cents, pence). `--max-price 400` means 400 major units and is converted to minor units by multiplying by 100. There is no currency conversion.
+- Money is an integer in the currency's ISO 4217 minor units, as in UCP: `5000` is 50.00 USD, 5000 JPY or 5.000 KWD. Don't divide by 100 without looking at `currency`. A missing or unknown currency counts as two decimals.
+- `--max-price 400` is in major units: 400 of whatever currency each price is in. There is no currency conversion.
 - Keys are always present unless the table says "omitted when empty". Unknown keys may be added in later versions.
 
 ### stderr
@@ -452,7 +453,7 @@ Returned by `buy` when a real run (`--yes`, no `--dry-run`) isn't approved enoug
 | `product_id` | string | The product. |
 | `qty` | integer | Quantity. |
 | `total`, `currency` | integer or null, string | The total in minor units. |
-| `total_display` | string | The total formatted for people, for example `24.00 USD`. `unknown` when there's no total. |
+| `total_display` | string | The total formatted for people, with the currency's own decimals: `24.00 USD`, `5000 JPY`, `1.250 KWD`. `unknown` when there's no total. |
 | `url` | string or null | The offer's product page, as `find` returned it. Show it as a link. |
 | `approved_by` | string or null | `person` or `agent_relayed` when the quote is already approved. Under `require_approval: person`, `agent_relayed` isn't enough, and neither is null. |
 
@@ -701,7 +702,7 @@ Whether an approval is enough to buy is the [approval policy's](#policy-set-requ
       "query": "burton snowboards",
       "url": "https://www.burton.com",
       "offer_count": 10,
-      "message": "No product matched \"burton snowboards\" at or under 10000 minor units.",
+      "message": "No product matched \"burton snowboards\" at or under 100 in the store's currency.",
       "at": 1790242494
     }
   ]
@@ -882,8 +883,8 @@ Source: `cli.rb` (`run_policy_show`), `cli/approval_policy.rb`, `portage-ucp/lib
 
 | Key | Shape |
 |---|---|
-| `per_transaction_cap` | `{ "amount": int, "currency": "USD" }` |
-| `rolling_cap` | `{ "amount": int, "currency": "USD", "window_seconds": int }` |
+| `per_transaction_cap` | `{ "amount": int, "currency": "USD" }`, `amount` in minor units of `currency` |
+| `rolling_cap` | `{ "amount": int, "currency": "USD", "window_seconds": int }`, `amount` in minor units of `currency` |
 | `velocity` | `{ "count": int, "window_seconds": int }` |
 | `merchant_allowlist` | array of hosts |
 | `token_scopes` | object keyed by token reference. Each has `merchants`, `max_amount`, `currency` as set at enrol time. |

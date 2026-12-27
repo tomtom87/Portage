@@ -19,8 +19,8 @@ module Portage
           Portage::Ucp::Support::Amounts.money(amount, currency)
         end
 
-        def minor_units(amount)
-          Portage::Ucp::Support::Amounts.decimal_to_minor(amount)
+        def minor_units(amount, currency)
+          Portage::Ucp::Support::Amounts.decimal_to_minor(amount, currency)
         end
 
         def description(node)
@@ -28,7 +28,7 @@ module Portage
         end
 
         def price(amount, currency)
-          Portage::Ucp::Price.new(amount: minor_units(amount), currency: currency)
+          Portage::Ucp::Price.new(amount: minor_units(amount, currency), currency: currency)
         end
 
         # A single price node's price_range is degenerate (min == max) — WC's
@@ -133,8 +133,9 @@ module Portage
           [Portage::Ucp::Link.new(type: "resume-checkout", url: url)]
         end
 
-        def cart_line_item(node, _currency)
-          unit_price = minor_units_from_subunits(node.dig("prices", "price"), node.dig("prices", "currency_minor_unit"))
+        def cart_line_item(node, currency)
+          unit_price = minor_units_from_subunits(node.dig("prices", "price"), currency,
+                                                 node.dig("prices", "currency_minor_unit"))
           line_total = unit_price * node["quantity"]
           Portage::Ucp::LineItem.new(
             id: node["key"],
@@ -145,19 +146,20 @@ module Portage
           )
         end
 
-        # Store API money fields are already minor-unit integers as strings
-        # (e.g. "500" for $5.00), tagged with `currency_minor_unit` (usually
-        # 2) — unlike the Admin API's decimal strings, there's no BigDecimal
-        # conversion needed here, just an integer parse.
-        def minor_units_from_subunits(amount, _minor_unit)
-          Portage::Ucp::Support::Amounts.subunits_to_minor(amount)
+        # Store API money fields are integers as strings (e.g. "500" for
+        # $5.00), scaled by `currency_minor_unit`. That is the shop's own
+        # "number of decimals" setting, 2 by default whatever the currency,
+        # so a yen shop left on the default sends "500000" for ¥5000.
+        def minor_units_from_subunits(amount, currency, minor_unit)
+          Portage::Ucp::Support::Amounts.subunits_to_minor(amount, currency, minor_unit && (10**minor_unit))
         end
 
         def totals(node)
+          units = node.values_at("currency_code", "currency_minor_unit")
           Portage::Ucp::Support::Totals.summary(
-            subtotal: minor_units_from_subunits(node["total_items"], nil),
-            tax: minor_units_from_subunits(node["total_tax"], nil),
-            total: minor_units_from_subunits(node["total_price"], nil)
+            subtotal: minor_units_from_subunits(node["total_items"], *units),
+            tax: minor_units_from_subunits(node["total_tax"], *units),
+            total: minor_units_from_subunits(node["total_price"], *units)
           )
         end
 
@@ -181,7 +183,7 @@ module Portage
         # then) and passes it in here, same as Shopify's Mapper.order.
         def order(node, site_url:, checkout_id: "")
           currency = node["currency"]
-          subtotal = minor_units(node["total"]) - minor_units(node["total_tax"])
+          subtotal = minor_units(node["total"], currency) - minor_units(node["total_tax"], currency)
           status = Portage::Ucp::Support::LineItemStatus.from_table(ORDER_LINE_ITEM_STATUS, node["status"])
           Portage::Ucp::Order.new(
             id: node["id"].to_s,
@@ -190,14 +192,15 @@ module Portage
             line_items: (node["line_items"] || []).map { |n| order_line_item(n, currency, status) },
             fulfillment: Portage::Ucp::Fulfillment.new,
             currency: currency,
-            totals: Portage::Ucp::Support::Totals.summary(subtotal: subtotal, total: minor_units(node["total"]))
+            totals: Portage::Ucp::Support::Totals.summary(subtotal: subtotal,
+                                                          total: minor_units(node["total"], currency))
           )
         end
 
         def order_line_item(node, currency, status)
           quantity = node["quantity"]
           fulfilled = Portage::Ucp::Support::LineItemStatus.fulfilled_quantity(status, quantity)
-          line_total = minor_units(node["total"])
+          line_total = minor_units(node["total"], currency)
           Portage::Ucp::OrderLineItem.new(
             id: node["id"].to_s,
             item: Portage::Ucp::Item.new(id: (node["variation_id"] || node["product_id"]).to_s, title: node["name"],

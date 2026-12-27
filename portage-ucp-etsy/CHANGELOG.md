@@ -6,6 +6,8 @@ pre-1.0, so APIs may still shift between minor versions.
 
 ## [Unreleased]
 
+- **Fix: amounts whose `divisor` isn't the currency's own.** Etsy's integer was passed on as it came, so a yen price with a divisor of 100 was sent 100 times too high. It is now rescaled to the currency's own minor units, as UCP requires. The next release must require the `portage-ucp` release that adds `Support::Amounts.exponent`; the gemspec constraint changes in that release commit.
+
 ## [0.1.5] - 2026-09-29
 
 - This gem had no `exe/` or `examples/`, unlike every other adapter in this

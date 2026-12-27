@@ -34,9 +34,8 @@ module Portage
             currency = @prompt.ask("Currency for that cap", hint: "e.g. USD")
             return no_currency if currency.nil?
 
-            # Cli.to_minor_units is private — reused via `send` rather than
-            # a second implementation of major-to-minor-units conversion.
-            ["--per-transaction-cap", Portage::Cli.send(:to_minor_units, parsed).to_s, "--currency", currency]
+            cap = Portage::Ucp::Support::Amounts.decimal_to_minor(parsed, currency)
+            ["--per-transaction-cap", cap.to_s, "--currency", currency]
           end
 
           def not_a_number

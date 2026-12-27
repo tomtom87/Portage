@@ -6,16 +6,21 @@ module Portage
       # is allowed to leak past this file.
       #
       # Etsy's `Money` type (`{amount, divisor, currency_code}`) is already
-      # an integer, unlike every other adapter in this project — `amount /
-      # divisor` gives the decimal value, but `amount` itself is already in
-      # the currency's minor units when `divisor` is 100 (the only value
-      # Etsy documents ever returning), so no BigDecimal conversion is
-      # needed here at all.
+      # an integer, unlike every other adapter in this project. `amount /
+      # divisor` is the decimal value, so `amount` is in minor units only
+      # when `divisor` matches the currency: 100 is right for USD, not JPY.
       module Mapper
         module_function
 
+        # nil for a node with no amount (an offering with no price).
+        def minor_units(node)
+          return nil unless node["amount"]
+
+          Portage::Ucp::Support::Amounts.subunits_to_minor(node["amount"], node["currency_code"], node["divisor"])
+        end
+
         def money(node)
-          Portage::Ucp::Money.new(amount_minor: node["amount"], currency: node["currency_code"])
+          Portage::Ucp::Money.new(amount_minor: minor_units(node), currency: node["currency_code"])
         end
 
         def description(node)
@@ -23,7 +28,7 @@ module Portage
         end
 
         def price(node)
-          Portage::Ucp::Price.new(amount: node["amount"], currency: node["currency_code"])
+          Portage::Ucp::Price.new(amount: minor_units(node), currency: node["currency_code"])
         end
 
         def price_range(node)
@@ -96,14 +101,14 @@ module Portage
           Portage::Ucp::LineItem.new(
             id: node["listing_id"].to_s,
             item: Portage::Ucp::Item.new(id: node["listing_id"].to_s, title: node["title"],
-                                         price: node.dig("price", "amount")),
+                                         price: minor_units(node["price"])),
             quantity: node["quantity"] || 1,
             totals: Portage::Ucp::Support::Totals.line(line_total(node))
           )
         end
 
         def line_total(node)
-          node.dig("price", "amount") * (node["quantity"] || 1)
+          minor_units(node["price"]) * (node["quantity"] || 1)
         end
 
         def totals(listings)
@@ -148,11 +153,11 @@ module Portage
         def order_line_item(node, status)
           quantity = node["quantity"]
           fulfilled = Portage::Ucp::Support::LineItemStatus.fulfilled_quantity(status, quantity)
-          line_total = node.dig("price", "amount") * quantity
+          line_total = minor_units(node["price"]) * quantity
           Portage::Ucp::OrderLineItem.new(
             id: node["transaction_id"].to_s,
             item: Portage::Ucp::Item.new(id: node["listing_id"].to_s, title: node["title"],
-                                         price: node.dig("price", "amount")),
+                                         price: minor_units(node["price"])),
             quantity: { original: quantity, total: quantity, fulfilled: fulfilled },
             totals: Portage::Ucp::Support::Totals.line(line_total),
             status: status

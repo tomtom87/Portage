@@ -22,6 +22,25 @@ RSpec.describe Portage::Cli::SetupWizard::Steps::Policy do
     run("200\nUSD\n\n")
   end
 
+  # The cap as saved, against a checkout in the store's own minor units.
+  { "JPY" => 5000, "KWD" => 5_000_000, "USD" => 500_000 }.each do |currency, limit|
+    it "saves a #{currency} cap that allows a checkout of exactly that much and no more" do
+      Dir.mktmpdir do |dir|
+        policy = Portage::Ucp::Policy.load(path: File.join(dir, "policy.json"))
+        allow(Portage::Ucp::Policy).to receive(:load).and_return(policy)
+        allow($stdout).to receive(:puts)
+        run("5000\n#{currency}\n\n")
+        check = lambda do |amount|
+          Portage::Ucp::PolicyGuard.check!(amount: amount, currency: currency, merchant: nil, token_ref: nil,
+                                           policy: policy)
+        end
+
+        expect(check.call(limit)).to eq(allowed: true)
+        expect { check.call(limit + 1) }.to raise_error(Portage::Ucp::PolicyViolationError, /per-transaction cap/)
+      end
+    end
+  end
+
   it "reports 'not set' and makes no cap call when a cap is given with no currency" do
     expect(Portage::Cli).not_to receive(:run_policy_set)
 

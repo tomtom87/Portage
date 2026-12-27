@@ -84,6 +84,17 @@ RSpec.describe Portage::Ucp::Magento::Mapper do
                                     ])
     end
 
+    # UCP amounts are ISO 4217 minor units: no decimals for JPY, three for KWD.
+    it "scales every amount by the currency's own exponent" do
+      { "USD" => 100, "JPY" => 1, "KWD" => 1000 }.each do |currency, units|
+        cart = described_class.cart(merged_items, id: "cart_tok_1", currency: currency)
+
+        expect(cart.totals.map(&:amount)).to eq([10, 1, 11].map { |n| n * units })
+        line = cart.line_items.first
+        expect([line.item.price, *line.totals.map(&:amount)]).to eq([5, 10, 10].map { |n| n * units })
+      end
+    end
+
     it "sets Checkout status/id/currency from the caller, and includes required links" do
       checkout = described_class.checkout(merged_items, id: "cart_tok_1", currency: "USD", status: "completed")
 
@@ -111,6 +122,17 @@ RSpec.describe Portage::Ucp::Magento::Mapper do
                                   Portage::Ucp::Total.new(type: "total", amount: 1100)])
       expect(order.line_items.first.status).to eq("fulfilled")
       expect(order.line_items.first.quantity).to eq({ original: 2, total: 2, fulfilled: 2 })
+    end
+
+    # UCP amounts are ISO 4217 minor units: no decimals for JPY, three for KWD.
+    it "scales every amount by the currency's own exponent" do
+      { "USD" => 100, "JPY" => 1, "KWD" => 1000 }.each do |currency, units|
+        order = described_class.order(node.merge("order_currency_code" => currency))
+
+        expect(order.totals.map(&:amount)).to eq([10, 11].map { |n| n * units })
+        line = order.line_items.first
+        expect([line.item.price, *line.totals.map(&:amount)]).to eq([5, 10, 10].map { |n| n * units })
+      end
     end
 
     it "threads a caller-supplied checkout_id through, same as Portage::Ucp::WooCommerce::Mapper.order" do

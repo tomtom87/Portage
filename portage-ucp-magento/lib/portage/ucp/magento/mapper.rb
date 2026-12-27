@@ -17,8 +17,8 @@ module Portage
       module Mapper
         module_function
 
-        def minor_units(amount)
-          Portage::Ucp::Support::Amounts.decimal_to_minor(amount)
+        def minor_units(amount, currency)
+          Portage::Ucp::Support::Amounts.decimal_to_minor(amount, currency)
         end
 
         def custom_attribute(node, code)
@@ -34,7 +34,7 @@ module Portage
         end
 
         def price(amount, currency)
-          Portage::Ucp::Price.new(amount: minor_units(amount), currency: currency)
+          Portage::Ucp::Price.new(amount: minor_units(amount, currency), currency: currency)
         end
 
         def price_range(amount, currency)
@@ -95,9 +95,9 @@ module Portage
         def cart(items, id:, currency:)
           Portage::Ucp::Cart.new(
             id: id,
-            line_items: items.map { |n| cart_line_item(n) },
+            line_items: items.map { |n| cart_line_item(n, currency) },
             currency: currency,
-            totals: totals(items)
+            totals: totals(items, currency)
           )
         end
 
@@ -110,18 +110,18 @@ module Portage
           Portage::Ucp::Checkout.new(
             id: id,
             status: status,
-            line_items: items.map { |n| cart_line_item(n) },
+            line_items: items.map { |n| cart_line_item(n, currency) },
             currency: currency,
-            totals: totals(items),
+            totals: totals(items, currency),
             links: [],
             order: order
           )
         end
 
-        def cart_line_item(node)
-          line_total = minor_units(node["row_total"])
+        def cart_line_item(node, currency)
+          line_total = minor_units(node["row_total"], currency)
           quantity = node["qty"]
-          unit_price = quantity.to_i.positive? ? (line_total / quantity).round : minor_units(node["price"])
+          unit_price = quantity.to_i.positive? ? (line_total / quantity).round : minor_units(node["price"], currency)
           Portage::Ucp::LineItem.new(
             id: node["item_id"].to_s,
             item: Portage::Ucp::Item.new(id: node["sku"], title: node["name"], price: unit_price),
@@ -135,9 +135,9 @@ module Portage
         # there's no single caller-supplied totals hash here the way
         # Shopify/Wix/WooCommerce have one — see #cart's comment on why
         # items/totals are merged per-line before reaching this module.
-        def totals(items)
-          subtotal = items.sum { |n| minor_units(n["row_total"]) }
-          tax = items.sum { |n| minor_units(n["tax_amount"]) }
+        def totals(items, currency)
+          subtotal = items.sum { |n| minor_units(n["row_total"], currency) }
+          tax = items.sum { |n| minor_units(n["tax_amount"], currency) }
           Portage::Ucp::Support::Totals.summary(subtotal: subtotal, tax: tax, total: subtotal + tax)
         end
 
@@ -161,27 +161,28 @@ module Portage
         # itself at #complete_checkout time instead.
         def order(node, checkout_id: "")
           currency = node["order_currency_code"]
-          subtotal = minor_units(node["subtotal"])
-          total = minor_units(node["grand_total"])
+          subtotal = minor_units(node["subtotal"], currency)
+          total = minor_units(node["grand_total"], currency)
           status = Portage::Ucp::Support::LineItemStatus.from_table(ORDER_LINE_ITEM_STATUS, node["status"])
           Portage::Ucp::Order.new(
             id: node["entity_id"].to_s,
             checkout_id: checkout_id,
             permalink_url: "",
-            line_items: (node["items"] || []).map { |n| order_line_item(n, status) },
+            line_items: (node["items"] || []).map { |n| order_line_item(n, currency, status) },
             fulfillment: Portage::Ucp::Fulfillment.new,
             currency: currency,
             totals: Portage::Ucp::Support::Totals.summary(subtotal: subtotal, total: total)
           )
         end
 
-        def order_line_item(node, status)
+        def order_line_item(node, currency, status)
           quantity = node["qty_ordered"].to_i
           fulfilled = Portage::Ucp::Support::LineItemStatus.fulfilled_quantity(status, quantity)
-          line_total = minor_units(node["row_total"])
+          line_total = minor_units(node["row_total"], currency)
           Portage::Ucp::OrderLineItem.new(
             id: node["item_id"].to_s,
-            item: Portage::Ucp::Item.new(id: node["sku"], title: node["name"], price: minor_units(node["price"])),
+            item: Portage::Ucp::Item.new(id: node["sku"], title: node["name"],
+                                         price: minor_units(node["price"], currency)),
             quantity: { original: quantity, total: quantity, fulfilled: fulfilled },
             totals: Portage::Ucp::Support::Totals.line(line_total),
             status: status

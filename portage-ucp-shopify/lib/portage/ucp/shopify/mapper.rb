@@ -14,7 +14,7 @@ module Portage
         # Takes a Shopify MoneyV2 node ({amount:, currencyCode:}) rather than
         # a bare amount — the arithmetic itself is Support::Amounts'.
         def minor_units(price)
-          Portage::Ucp::Support::Amounts.decimal_to_minor(price["amount"])
+          Portage::Ucp::Support::Amounts.decimal_to_minor(price["amount"], price["currencyCode"])
         end
 
         # dev.ucp.shopping.catalog's Price (types/price.json) — the

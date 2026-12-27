@@ -47,8 +47,8 @@ module Portage
           return Portage::Ucp::Price.new(amount: 0, currency: nil) unless price_string
 
           amount, currency = price_string.to_s.split
-          Portage::Ucp::Price.new(amount: Portage::Ucp::Support::Amounts.decimal_to_minor(safe_amount(amount)),
-                                  currency: currency)
+          minor = Portage::Ucp::Support::Amounts.decimal_to_minor(safe_amount(amount), currency)
+          Portage::Ucp::Price.new(amount: minor, currency: currency)
         end
 
         # nil in, nil out (Support::Amounts already treats a nil amount as

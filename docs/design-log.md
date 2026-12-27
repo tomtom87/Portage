@@ -4646,3 +4646,44 @@ promises never to contact a store.
 
 Price watching is text in the `shop-research` skill, not code. The host already
 has a scheduler, and `find --store` already answers the question.
+
+## 81. Minor units are the currency's, not hundredths (2026-12-27)
+
+UCP 2026-08-25 (`common/types/amount.json`) defines every amount "in the
+currency's minor unit as defined by ISO 4217", with 2 for USD, 0 for JPY and 3
+for KWD as its examples. Portage took it as hundredths everywhere. The CLI
+divided by 100 to show a total, and the adapters multiplied by 100 to make one.
+
+Where both were ours, the errors cancelled. Where the store spoke UCP itself,
+they didn't: ¥5000 arrived as `5000` and `portage approve` asked for a yes to
+"50.00 JPY". Wrong before this change:
+
+- `Money.format_amount`, so every total, price and `total_display` in JPY was
+  100 times too low, and in KWD 10 times too high.
+- `--max-price` and the setup wizard's cap, which multiplied by 100. A ¥5000 cap
+  let through ¥500,000 at a native UCP store.
+- All seven adapters. Shopify, BigCommerce, Magento, Wix, WooCommerce orders and
+  Instagram sent ¥5000 as `500000`. WooCommerce carts and Etsy passed on the
+  platform's own integer, right only when the shop's decimals setting or Etsy's
+  `divisor` happened to match the currency.
+- The eBay and Amazon offer sources (`* 100`) and the Etsy one (no `divisor`).
+  Walmart and Best Buy only sell in USD, so they were right.
+
+Right already: `quote_changed`, the policy caps, the rolling total, order history
+and the final-total warning. They compare or add amounts from the same store in
+the same currency and never scale them. `policy set --per-transaction-cap` takes
+minor units and stores them as given.
+
+`Support::Amounts.exponent(currency)` in `portage-ucp` is the one lookup, because
+the adapters and the CLI both depend on that gem. It lists only the currencies
+that don't have two decimals, so a missing or unknown one gets two.
+
+`--max-price` can't be converted when it is parsed, because each offer has its
+own currency. `Find`, `Compare` and `Buy` now take `max_price:` in major units
+and `Money.over_max?` converts it for each price. A fraction the currency can't
+hold is dropped, so a maximum or a cap is never rounded up.
+
+Not done: old records aren't converted. A cap the wizard saved in JPY is still
+100 times too high, and looks the same as one set on purpose with `policy set`,
+so the changelog asks people to set it again. A quote saved in JPY by 0.20.1
+keeps its number too, and should be dry-run again.

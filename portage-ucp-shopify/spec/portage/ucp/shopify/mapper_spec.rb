@@ -177,6 +177,17 @@ RSpec.describe Portage::Ucp::Shopify::Mapper do
                                     ])
     end
 
+    # UCP amounts are ISO 4217 minor units: no decimals for JPY, three for KWD.
+    it "scales every amount by the currency's own exponent" do
+      { "USD" => 100, "JPY" => 1, "KWD" => 1000 }.each do |currency, units|
+        cart = described_class.cart(JSON.parse(JSON.generate(node).gsub("USD", currency)))
+
+        expect(cart.totals.map(&:amount)).to eq([10, 1, 11].map { |n| n * units })
+        line = cart.line_items.first
+        expect([line.item.price, *line.totals.map(&:amount)]).to eq([5, 10, 10].map { |n| n * units })
+      end
+    end
+
     it "treats a null totalTaxAmount (tax not yet computed) as zero rather than raising" do
       untaxed_node = node.merge("cost" => node["cost"].merge("totalTaxAmount" => nil))
 

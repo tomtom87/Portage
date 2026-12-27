@@ -56,7 +56,7 @@ RSpec.describe Portage::Cli do
 
       described_class.run(%w[buy shop.example --query cold --max-price 600])
 
-      expect(captured).to include(url: "shop.example", max_price: 60_000)
+      expect(captured).to include(url: "shop.example", max_price: 600.0)
     end
 
     it "prints JSON when --json is given, and passes json: true to Buy (Phase 2's mapping-confirm gate reads it)" do
@@ -259,12 +259,12 @@ RSpec.describe Portage::Cli do
       capture_stdout { expect(described_class.run(["find", "--query", "cold"])).to eq(1) }
     end
 
-    it "converts --max-price from major to minor units" do
+    it "hands --max-price to Find in major units, since no offer has named a currency yet" do
       captured = stub_find(found)
 
       capture_stdout { described_class.run(["find", "--query", "cold", "--max-price", "24.50", "--limit", "3"]) }
 
-      expect(captured.call).to include(query: "cold", max_price: 2450, limit: 3)
+      expect(captured.call).to include(query: "cold", max_price: 24.5, limit: 3)
     end
 
     it "passes --store through to Find" do

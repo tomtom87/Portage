@@ -214,6 +214,16 @@ RSpec.describe Portage::Cli::Buy do
       expect(checked_out_id(products)).to eq("v1")
     end
 
+    it "takes the first product within --max-price, in that product's own currency" do
+      products = [["v1", 5001], ["v2", 5000]].map do |id, amount|
+        { "id" => id, "variants" => [variant(id, true).merge("price" => { "amount" => amount, "currency" => "JPY" })] }
+      end
+
+      expect(checked_out_id(products, max_price: 5000.0)).to eq("v2")
+      expect(described_class.new(url: "shop.example", query: "cold", max_price: 4999.0).call[:message])
+        .to eq('No product matched "cold" at or under 4999 in the store\'s currency.')
+    end
+
     it "still buys exactly the --product-id asked for, sold out or not" do
       sold_out = { "id" => "p1", "variants" => [variant("v1", false)] }
       in_stock = { "id" => "p2", "variants" => [variant("v2", true)] }
@@ -488,6 +498,15 @@ RSpec.describe Portage::Cli::Buy do
                                 current_total: 2500, current_currency: "USD", handoff: nil)
       expect(report[:message]).to include("24.00 USD", "25.00 USD")
       expect(session).not_to have_received(:complete_checkout)
+    end
+
+    it "compares and shows a yen total in yen" do
+      dearer, = buy_against(priced(5001, currency: "JPY"), quote_total: 5000, quote_currency: "JPY")
+      same, = buy_against(priced(5000, currency: "JPY"), quote_total: 5000, quote_currency: "JPY")
+
+      expect(dearer).to include(outcome: "quote_changed", quoted_total: 5000, current_total: 5001)
+      expect(dearer[:message]).to include("was 5000 JPY, now 5001 JPY")
+      expect(same[:outcome]).to eq("purchased")
     end
 
     it "refuses when the currency differs or the total is missing" do

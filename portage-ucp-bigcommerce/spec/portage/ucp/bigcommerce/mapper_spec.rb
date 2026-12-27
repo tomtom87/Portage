@@ -71,6 +71,20 @@ RSpec.describe Portage::Ucp::BigCommerce::Mapper do
       expect(cart.line_items.first.quantity).to eq(2)
     end
 
+    # UCP amounts are ISO 4217 minor units: no decimals for JPY, three for KWD.
+    it "scales every amount by the currency's own exponent" do
+      { "USD" => 100, "JPY" => 1, "KWD" => 1000 }.each do |currency, units|
+        cart = node.merge("currency" => { "code" => currency })
+        checkout_node = { "cart" => cart, "subtotal" => 10.0, "tax_total" => 1.0, "grand_total" => 11.0 }
+        checkout = described_class.checkout(checkout_node, id: "cart_1", status: "incomplete")
+
+        expect(checkout.totals.map(&:amount)).to eq([10, 1, 11].map { |n| n * units })
+        line = checkout.line_items.first
+        expect([line.item.price, *line.totals.map(&:amount)]).to eq([5, 10, 10].map { |n| n * units })
+        expect(described_class.cart(cart, id: "cart_1").totals.map(&:amount)).to eq([10 * units, 10 * units])
+      end
+    end
+
     it "builds Checkout from an embedded cart plus checkout-level totals, using the caller-supplied status" do
       checkout_node = { "cart" => node, "subtotal" => 10.0, "tax_total" => 1.0, "grand_total" => 11.0 }
 
@@ -103,6 +117,17 @@ RSpec.describe Portage::Ucp::BigCommerce::Mapper do
       expect(order.totals).to eq([Portage::Ucp::Total.new(type: "subtotal", amount: 1000),
                                   Portage::Ucp::Total.new(type: "total", amount: 1100)])
       expect(order.line_items.first.status).to eq("processing")
+    end
+
+    # UCP amounts are ISO 4217 minor units: no decimals for JPY, three for KWD.
+    it "scales every amount by the currency's own exponent" do
+      { "USD" => 100, "JPY" => 1, "KWD" => 1000 }.each do |currency, units|
+        order = described_class.order(node.merge("currency_code" => currency), products: products, site_url: "")
+
+        expect(order.totals.map(&:amount)).to eq([10, 11].map { |n| n * units })
+        line = order.line_items.first
+        expect([line.item.price, *line.totals.map(&:amount)]).to eq([5, 10, 11].map { |n| n * units })
+      end
     end
 
     it "threads a caller-supplied checkout_id through" do

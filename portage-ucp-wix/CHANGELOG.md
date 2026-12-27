@@ -7,6 +7,7 @@ pre-1.0, so APIs may still shift between minor versions.
 ## [Unreleased]
 
 - **Fixed: `#get_product` returns `nil` for a product Wix answers with 404.** It raised `ApiError`, unlike the other adapters, so one unknown id would fail a whole `lookup_catalog` batch. Other statuses still raise.
+- **Fix: amounts in currencies without two decimals.** Every amount was sent as hundredths, so ¥5000 went out as `500000`, 100 times too much, and KWD 1.250 as `125`, a tenth of the price. They are now in the currency's own minor units, as UCP requires. `Mapper.minor_units`, `line_item`, `totals` and `order_line_item` now take the currency. The next release must require the `portage-ucp` release that adds `Support::Amounts.exponent`; the gemspec constraint changes in that release commit.
 
 ## [0.2.1] - 2026-10-07
 

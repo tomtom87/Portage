@@ -6,6 +6,11 @@ RSpec.describe Portage::Ucp::Etsy::Mapper do
       expect(described_class.money({ "amount" => 2500, "divisor" => 100, "currency_code" => "USD" }))
         .to eq(Portage::Ucp::Money.new(amount_minor: 2500, currency: "USD"))
     end
+
+    it "rescales when the divisor isn't the currency's own" do
+      expect(described_class.money({ "amount" => 500_000, "divisor" => 100, "currency_code" => "JPY" }).amount_minor)
+        .to eq(5000)
+    end
   end
 
   describe ".product" do
@@ -73,6 +78,14 @@ RSpec.describe Portage::Ucp::Etsy::Mapper do
                                                            url: "https://www.etsy.com/listing/1/handmade-mug",
                                                            title: "Handmade Mug")])
       expect(checkout.totals.find { |t| t.type == "total" }.amount).to eq(5000)
+    end
+
+    it "rescales line items and totals when the divisor isn't the currency's own" do
+      listings.first["price"]["currency_code"] = "JPY"
+      checkout = described_class.checkout(listings, id: "etsy-checkout-k1", status: "incomplete")
+
+      expect(checkout.line_items.first.item.price).to eq(25)
+      expect(checkout.totals.map(&:amount)).to all(eq(50))
     end
   end
 
