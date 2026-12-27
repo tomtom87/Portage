@@ -1,0 +1,11 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "portage",
+  "version": "0.1.0",
+  "description": "Find and buy products from online stores through the portage CLI's MCP server, with spending caps and your approval on each purchase.",
+  "author": { "name": "Tom Whitbread", "url": "https://github.com/tomtom87/Portage" },
+  "homepage": "https://portage.readthedocs.io/en/latest/",
+  "repository": "https://github.com/tomtom87/Portage",
+  "license": "MIT",
+  "keywords": ["shopping", "buy", "checkout", "ucp", "mcp", "ecommerce"]
+}
