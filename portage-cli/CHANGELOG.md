@@ -12,6 +12,7 @@ pre-1.0, so APIs may still shift between minor versions.
 - **Changed: quotes saved by older versions can't be bought or approved.** They don't name their exact item, so `buy --quote` and `approve` answer `quote_changed`, even if the quote was already approved. Dry-run again for a new one.
 - **Added: `requested` in dry-run reports.** The exact item asked of the store: `item_id`, `title` and `quantity`.
 - **Fix: a quote is named after the item you asked for.** It took the title of the first line in the checkout, so a free gift listed first would have named the whole purchase in `portage approve`.
+- **Fix: `portage` reads its own files as UTF-8 in any shell.** Agents often run it with no UTF-8 locale. A saved record with an accent or a dash then looked corrupt: a quote answered `quote_not_found`, and the next search or purchase replaced the whole history, past purchases included, with an empty one.
 
 ## [0.20.0] - 2026-12-27
 
