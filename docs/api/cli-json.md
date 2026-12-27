@@ -42,7 +42,7 @@ A non-zero exit is not a failure of the tool. Read the JSON first.
 
 For `buy`, the exit code follows the flags, not the `outcome`. Do not use it to detect a purchase.
 
-- `purchased`, `dry_run`, `needs_confirmation`, `needs_approval`, `quote_changed`, `express_stop`, `requires_escalation`, `policy_blocked`, `total_unknown`, `low_confidence`, `check_held`, `checkout_mismatch`, `no_payment_token`, `permission_denied` exit `0`. So do `no_match`, `browse_only`, `store_refused` and `unsupported_wire_shape`.
+- `purchased`, `dry_run`, `needs_confirmation`, `needs_approval`, `quote_changed`, `express_stop`, `requires_escalation`, `policy_blocked`, `total_unknown`, `low_confidence`, `check_held`, `checkout_mismatch`, `no_payment_token`, `permission_denied`, `payment_failed`, `payment_pending` exit `0`. So do `no_match`, `browse_only`, `store_refused` and `unsupported_wire_shape`.
 - `handoff_only`, `dead_end`, `untrusted_connection`, `agent_profile_missing`, `request_rejected`, `adapter_misconfigured`, `adapter_error`, `webmcp_*`, `invalid_option`, and, from `buy --offer` and `buy --quote`, `offer_not_found`, `quote_not_found` and `quote_used` exit `1`.
 
 Source: `cli.rb` (`execute_buy`, `buy_exit_code`, `print_prompt_result`, `run_find`, `report_doctor`, `report_browser_import`)
@@ -177,7 +177,7 @@ When nothing is found, `offers` is `[]` and `message` says why (no backend, no c
 `portage buy --offer REF [flags] --json`
 `portage buy --quote QUOTE_ID --yes --json`
 
-Every report is one object with an `outcome`. Only `purchased` means money moved.
+Every report is one object with an `outcome`. Only `purchased` means bought. On `payment_pending` the store may still charge.
 
 - `--offer REF` takes the store, product and catalog query from the saved offer, as if you had passed them. An unknown ref returns `offer_not_found` (exit `1`).
 - `--quote QUOTE_ID` buys what a `--dry-run` priced: the store, product, quantity and total come from the quote. See [quotes](#quotes).
@@ -229,6 +229,8 @@ Only `purchased` means the order was placed.
 | Outcome | Meaning | `checkout_url` |
 |---|---|---|
 | `purchased` | Order placed. | no |
+| `payment_pending` | Payment sent, order not confirmed after about 10 seconds of asking. May still be charged: never pay again. Counts against the caps, and spends the quote. | no |
+| `payment_failed` | The store didn't complete the payment, for example a declined card. Nothing was bought. | yes, unless the store canceled the checkout |
 | `dry_run` | Checkout priced, `--dry-run` stopped it. Nothing charged. | no |
 | `needs_confirmation` | Checkout ready, `--yes` was not passed. | no |
 | `needs_approval` | A real `--yes` run had no quote approved enough for [`require_approval`](#policy-set-require-approval). Nothing was bought or handed off. See [needs_approval](#needs_approval). | no |

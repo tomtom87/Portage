@@ -4482,3 +4482,28 @@ because nobody can say what they would buy. They answer `quote_changed`, which
 agents already handle by pricing again and asking again. The check sits in
 `Cli.buy_from_quote` and `Approve`, which the MCP server and the OpenClaw plugin
 both reach by running the CLI.
+
+## 77. "Purchased." needs the store's word for it (2026-12-27)
+
+`Buy#complete` took every answer to `complete_checkout` except
+`requires_escalation` for a purchase. A stubbed store that declined the card,
+either with a checkout still `incomplete` or with a `ucp.status: "error"` reply,
+was reported as `purchased` and counted against the spending caps.
+
+Two outcomes would have been one too few. UCP's `complete_in_progress` means
+accepted, not final, and an unreadable reply might mean anything. Calling either
+a failure invites a second payment. So `Completion` sorts answers four ways:
+purchased, escalated, failed and pending. A pending one is followed up with
+`get_checkout` for about ten seconds, as UCP asks, and never with a second
+`complete_checkout`.
+
+If it is still pending, the report is `payment_pending`. It counts against the
+caps, uses up the quote and has no `checkout_url`, since a link to pay at is how
+someone pays twice. An empty reply used to be reported as `purchased`, so that a
+real purchase was never hidden. `payment_pending` keeps that without claiming
+more than the store said.
+
+Not done: `orders reconcile` doesn't pick up a pending payment later, because it
+only follows records the shopper settles. `Dispatcher` in `portage-ucp` still
+logs any answer from an adapter as `complete`, so a refused payment on your own
+store through an adapter counts against the caps.

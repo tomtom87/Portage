@@ -620,12 +620,14 @@ module Portage
     end
 
     # A dry run saves a quote and reports its `quote_id`. A run of a saved
-    # quote spends it once it purchases or hands off; any other outcome
+    # quote spends it once it purchases, hands off or has a payment
+    # pending (so it can't be paid twice); any other outcome
     # (needs_confirmation, a dry run, an error) leaves it usable.
     def self.settle_quote(report, parsed, options)
       quote = parsed[:quote_record]
       if quote
-        Quotes.new.consume(quote["quote_id"]) if report[:outcome] == "purchased" || report[:handoff]
+        spent = %w[purchased payment_pending].include?(report[:outcome]) || report[:handoff]
+        Quotes.new.consume(quote["quote_id"]) if spent
         return report[:outcome] == "quote_changed" ? report.merge(quote_id: quote["quote_id"]) : report
       end
       return report unless report[:outcome] == "dry_run"
