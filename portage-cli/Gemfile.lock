@@ -21,7 +21,7 @@ PATH
 PATH
   remote: ../portage-ucp-webmcp
   specs:
-    portage-ucp-webmcp (0.2.0)
+    portage-ucp-webmcp (0.2.1)
       portage-ucp (~> 0.10)
       portage-ucp-client (~> 0.6, >= 0.6.2)
       rack (~> 3.0)
@@ -40,7 +40,7 @@ PATH
 PATH
   remote: .
   specs:
-    portage-cli (0.21.0)
+    portage-cli (0.22.0)
       base64 (~> 0.2)
       irb (>= 1.6)
       mcp (~> 1.8)
