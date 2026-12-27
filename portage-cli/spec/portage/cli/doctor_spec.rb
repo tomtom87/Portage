@@ -312,7 +312,7 @@ RSpec.describe Portage::Cli::Doctor do
 
     def no_retailer_keys_env
       { "WALMART_AFFILIATE_API_KEY" => nil, "EBAY_BROWSE_ACCESS_TOKEN" => nil, "BESTBUY_API_KEY" => nil,
-        "ETSY_LISTINGS_API_KEY" => nil, "AMAZON_CREATORS_ACCESS_TOKEN" => nil, "EXA_API_KEY" => nil }
+        "ETSY_LISTINGS_API_KEY" => nil, "AMAZON_CREATORS_ACCESS_TOKEN" => nil }
     end
 
     it "reports none configured on a fresh install, and that it's always info" do

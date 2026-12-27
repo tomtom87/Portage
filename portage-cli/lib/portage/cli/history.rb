@@ -21,6 +21,9 @@ module Portage
       PATH = File.join(Dir.home, ".portage", "history.json").freeze
       MAX_ENTRIES = 200
 
+      # A saved price older than this is shown as cached: it needs a new search.
+      PRICE_FRESH_FOR = 6 * 60 * 60
+
       def initialize(path: PATH, now: Time.now)
         @path = path
         @now = now.to_i
@@ -99,8 +102,18 @@ module Portage
           saved = { "offer_ref" => offer["offer_ref"], "store" => offer["store"], "product_id" => offer["product_id"],
                     "title" => offer["title"], "amount" => offer["amount"], "currency" => offer["currency"],
                     "url" => offer["url"], "checkout" => offer["checkout"], "found_at" => offer["found_at"] || @now }
-          saved.merge(offer.slice("query", "unverified").compact)
+          mark_cached(saved.merge(offer.slice("query", "unverified").compact))
         end
+      end
+
+      def mark_cached(offer)
+        return offer unless offer["amount"] && offer["found_at"] && @now - offer["found_at"] > PRICE_FRESH_FOR
+
+        offer.merge("price_cached" => true)
+      end
+
+      def mark_search(search)
+        search["offers"] ? search.merge("offers" => search["offers"].map { |offer| mark_cached(offer) }) : search
       end
 
       def append(kind, entry)
@@ -116,7 +129,9 @@ module Portage
       def read
         parsed = File.readable?(@path) ? JSON.parse(File.read(@path)) : {}
         parsed = {} unless parsed.is_a?(Hash)
-        { "purchases" => Array(parsed["purchases"]), "searches" => Array(parsed["searches"]) }
+        { "purchases" => Array(parsed["purchases"]), "searches" => Array(parsed["searches"]).map do |search|
+          mark_search(search)
+        end }
       rescue StandardError
         { "purchases" => [], "searches" => [] }
       end

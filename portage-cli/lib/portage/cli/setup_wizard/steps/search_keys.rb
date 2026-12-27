@@ -15,7 +15,7 @@ module Portage
             "BRAVE_SEARCH_API_KEY" => "Brave Search API key",
             "GOOGLE_CSE_KEY" => "Google Programmable Search API key",
             "GOOGLE_CSE_CX" => "Google Programmable Search engine id (cx)",
-            "EXA_API_KEY" => "Exa API key (secondhand marketplaces, only for find --secondhand)"
+            "EXA_API_KEY" => "Exa API key (optional, only for find --secondhand)"
           }.freeze
 
           # Google's `cx` names which engine to query, not a credential —
@@ -30,7 +30,8 @@ module Portage
           def intro
             "DuckDuckGo's free API is already active and needs no key, but only resolves a " \
               "specific brand/product name — set either Brave's key, or both Google fields, for " \
-              "real open-ended search. Exa's key is separate: it finds used items on resale sites. " \
+              "real open-ended search. Any of them, or Exa's key, also finds used items on resale " \
+              "sites (find --secondhand). Google is ending its search API on 2027-01-01. " \
               "No key is echoed back; Enter keeps whatever's already set."
           end
 

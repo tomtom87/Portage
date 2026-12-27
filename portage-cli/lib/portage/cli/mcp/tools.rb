@@ -171,9 +171,9 @@ module Portage
                                                   "store's live catalogue."),
               secondhand: { type: "boolean",
                             description: "Also search resale marketplaces (eBay, Craigslist, Depop, Vinted, Discogs " \
-                                         "and others) for used or collectable items; needs the shopper's " \
-                                         "EXA_API_KEY. Those offers are links only, with unverified: true and no " \
-                                         "price, and may already be sold. Ignored with store." },
+                                         "and others) for used or collectable items; needs the shopper's own " \
+                                         "Brave, Google or Exa search key. Those are links only, with " \
+                                         "unverified: true and no price, maybe already sold. Ignored with store." },
               max_price: MAX_PRICE_PARAM,
               limit: LIMIT.merge(description: "How many candidate stores to search (ignored with store).")
             },
@@ -371,7 +371,8 @@ module Portage
           "pick_offer" => {
             title: "Record the shopper's pick from a search",
             description: "Let the shopper choose which offer to buy after find_products or compare_prices. " \
-                         "With no action it returns outcome needs_pick and choices[] (ref, label, url): " \
+                         "With no action it returns outcome needs_pick and choices[] (ref, label, url; price_cached " \
+                         "means the price is over 6 hours old, so say so and search again): " \
                          "show them with their urls and ask the shopper. Pass `choose` only with the ref " \
                          "(of_...) the shopper themselves picked: it returns outcome picked with the " \
                          "offer_ref for quote_purchase. Never pick for them and never guess a ref. " \

@@ -17,11 +17,12 @@ module Portage
         offer = offer.transform_keys(&:to_s)
         { ref: offer["offer_ref"], label: label(offer), store: offer["store"], product_id: offer["product_id"],
           title: offer["title"], amount: offer["amount"], currency: offer["currency"],
-          checkout: offer["checkout"], url: offer["url"] }
+          checkout: offer["checkout"], url: offer["url"] }.merge(offer["price_cached"] ? { price_cached: true } : {})
       end
 
       def label(offer)
         price = offer["amount"] ? Money.format_amount(offer["amount"], offer["currency"]) : "price n/a"
+        price += " (cached price, over 6 hours old: search again to refresh it)" if offer["price_cached"]
         parts = [offer["store"], offer["title"], price]
         parts << "browse only" if offer["checkout"] == false
         parts << "unverified, may be sold" if offer["unverified"]

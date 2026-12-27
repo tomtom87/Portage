@@ -270,13 +270,13 @@ module Portage
         nil
       end
 
-      # Phase 7: which of the keyed OfferSources are on. Always
+      # Phase 7: which of the five retailer OfferSources are on. Always
       # info — every one of them is opt-in by design, and `find` behaves
       # identically with none configured. Every one of these still ends in
       # hand-off no matter how many are enabled, so this finding says that
       # plainly rather than implying more keys means more automation.
       def retailer_offer_sources_finding
-        on = [*OfferSources.retailers, OfferSources::ExaMarketplaces.new].select(&:available?).map(&:name)
+        on = OfferSources.retailers.select(&:available?).map(&:name)
         message = if on.empty?
                     no_retailer_offer_sources_message
                   else
