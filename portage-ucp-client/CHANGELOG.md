@@ -6,6 +6,8 @@ pre-1.0, so APIs may still shift between minor versions.
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-27
+
 - **Fix: every call follows `ProxyConfig.current`, not only discovery.** Tool calls
   over MCP and REST read just the environment's proxy, so `portage --proxy` and
   `--no-env-proxy` didn't reach them, and a payment could go through an env proxy
