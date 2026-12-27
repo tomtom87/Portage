@@ -1,7 +1,7 @@
 PATH
   remote: ../portage-ucp
   specs:
-    portage-ucp (0.16.0)
+    portage-ucp (0.18.0)
       base64 (~> 0.2)
       bigdecimal (>= 3.1)
       json_schemer (~> 2.5)
@@ -12,8 +12,8 @@ PATH
 PATH
   remote: .
   specs:
-    portage-ucp-etsy (0.1.5)
-      portage-ucp (~> 0.8)
+    portage-ucp-etsy (0.1.6)
+      portage-ucp (~> 0.18)
 
 GEM
   remote: https://rubygems.org/
