@@ -44,10 +44,19 @@ Then a purchase goes through only after you type yes in your own terminal (`port
 
 This needs `portage-cli` 0.9.0 or newer, the first release with `pick` and `approve`.
 
+## Reorders and restocking
+
+Ask for something you bought before ("reorder the coffee"), or give the agent a shopping list or a stock CSV exported from your till ("restock from stock.csv"). It finds the past order or works out what is at or below its minimum, checks what is already on its way, prices each item, and asks you to approve each one.
+
+- Portage doesn't connect to a till or stock system. The list is as fresh as your export, and nothing runs on a schedule.
+- One checkout holds one product, so several items from one store are separate orders and can each be charged shipping. The agent says so first, with the combined shipping when the store gives it.
+- Past orders are the ones bought through Portage on this machine.
+- Listing past orders needs `portage-cli` 0.14.0 or newer. Older installs fall back to `portage history`.
+
 ## The skill
 
-The text below is the skill itself, as the agent reads it. Its links to `outcomes.md` and `handoff-only.md` go to the
-[outcomes](outcomes.md) and [hand-off-only retailers](handoff-only.md)
+The text below is the skill itself, as the agent reads it. Its links to `outcomes.md`, `handoff-only.md` and `restock.md` go to the
+[outcomes](outcomes.md), [hand-off-only retailers](handoff-only.md) and [reorders and restock lists](restock.md)
 pages, which include those files as they ship.
 
 {% include-markdown "../../plugins/buy/skills/buy/SKILL.md" start="\n---\n\n" heading-offset=2 rewrite-relative-urls=false %}

@@ -1,7 +1,7 @@
 ---
 name: portage-openclaw
 description: How to drive Portage through the `portage_*` tools in OpenClaw. Maps each step of the buy and shop-research flows to its tool, and says which tools need the user's approval or have to be enabled first. Use alongside the `buy` and `shop-research` skills whenever the user asks you to shop, compare, buy or track an order.
-version: 0.1.2
+version: 0.1.3
 metadata:
   openclaw:
     homepage: https://portage.readthedocs.io/en/latest/
@@ -56,8 +56,11 @@ If `portage_check` returns no `store_signals`, the CLI is older than 0.20.0: sug
 | Buy the approved quote | `portage_buy_quote` | `quote_id` | optional |
 | Hand the checkout to the user | `portage_handoff` | `offer`, or `store` + `query` + `product_id`; `qty`; `target` (`default`, `print`, `profile`); `wait` | optional |
 | Track the order | `portage_orders_reconcile` | `checkout` | on |
+| Reorder or restock: what was ordered before | `portage_orders_reconcile`, then `portage_history` | `kind: purchases` | on |
 
 Flow: `portage_doctor`, then `portage_find` or `portage_find_store`, then `portage_check` and `portage_compare` as needed, then `portage_pick` (the user chooses), `portage_dry_run`, `portage_approve`, `portage_buy_quote`. A dry run report with no `quote_id` means there is nothing to approve. For hand-off-only stores, or when the user wants to pay themselves, use `portage_handoff` instead of the approve and buy steps, and give them the `checkout_url`.
+
+**Reorders and restock lists** follow the `buy` skill's `restock.md`. No tool covers `portage orders list`, so read `portage_history` instead: only an `outcome` of `purchased` was bought, and a `dry_run` is a price check. Price a past item with `portage_dry_run` (`store`, `query`, `product_id`, `qty`), then approve and buy each line on its own quote.
 
 ## Other tools
 
