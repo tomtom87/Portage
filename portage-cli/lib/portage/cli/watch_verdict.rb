@@ -1,4 +1,5 @@
 require_relative "offer_sources"
+require_relative "relevance"
 require_relative "store_text"
 
 module Portage
@@ -7,17 +8,28 @@ module Portage
     # the price is right. Offers are the store's own words, so any part may be
     # missing or the wrong type.
     module WatchVerdict
+      NO_FULL_MATCH = "Found offers, but none whose name has every word of this search. Watch fewer words, " \
+                      "or one item with --offer.".freeze
+
       module_function
 
       # @param watch [Hash] a saved watch (see Watches).
       # @param report [Hash] Find's report.
       # @return [Hash] outcome:, and amount:, offer: and message: where known.
       def call(watch, report)
-        found = report[:offers].filter_map { |offer| price_in(offer, watch["product_id"]) }
+        found = named(watch, report[:offers]).filter_map { |offer| price_in(offer, watch["product_id"]) }
         return missing(watch, report) if found.empty?
 
         priced = found.select { |price| price[:amount]&.positive? }
         priced.empty? ? { outcome: "no_price" } : compare(watch, priced)
+      end
+
+      # A watch with no product id takes the cheapest match, and a store answers
+      # with its nearest product even when it sells nothing of the kind. Only an
+      # offer whose name says everything asked for may set off an alert: an iPod
+      # battery is not a deal on "aa batteries".
+      def named(watch, offers)
+        watch["product_id"] ? offers : offers.select { |offer| Relevance.full?(watch["query"], offer) }
       end
 
       def compare(watch, priced)
@@ -34,6 +46,9 @@ module Portage
 
       def missing(watch, report)
         silent = watch["store"] && report[:stores].empty?
+        unnamed = !silent && !watch["product_id"] && report[:offers].any?
+        return { outcome: "not_found", message: NO_FULL_MATCH } if unnamed
+
         { outcome: silent ? "store_unavailable" : "not_found", message: StoreText.line(report[:message]) }
       end
 

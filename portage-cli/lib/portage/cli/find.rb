@@ -7,7 +7,7 @@ require_relative "search_backends"
 require_relative "offer_sources"
 require_relative "agent_profile_url"
 require_relative "probe_cache"
-require_relative "decisions"
+require_relative "relevance"
 require_relative "user_agent"
 require_relative "handoff_host"
 
@@ -35,6 +35,8 @@ module Portage
       CHECKOUT_CAP = "dev.ucp.shopping.checkout".freeze
       MAX_PROBES = 12
       PER_STORE_RESULTS = 5
+      # An offer source answers for many stores at once, so it gets more room.
+      PER_SOURCE_RESULTS = 10
       THROTTLE = 0.1
 
       # @param max_price [Numeric, nil] major units of whatever currency each
@@ -95,7 +97,7 @@ module Portage
 
         offers = rank(sourced + probed.flat_map { |store| offers_for(store) }).map { |o| with_offer_ref(o) }
         report(candidates: candidates, stores: store_summaries(stores), offers: offers,
-               message: summary(candidates, stores, offers))
+               message: summary(candidates, stores, offers), **keyless_notice)
       rescue Portage::Ucp::Client::MissingAgentProfileError
         report(candidates: candidates, stores: store_summaries(stores),
                message: "Set PORTAGE_AGENT_PROFILE to a URL that describes this agent — each store " \
@@ -190,7 +192,7 @@ module Portage
         return [] if @store
 
         offers = @offer_sources.flat_map do |source|
-          source.offers(@query, limit: PER_STORE_RESULTS, context: BuyerContext.from_env)
+          source.offers(@query, limit: PER_SOURCE_RESULTS, context: BuyerContext.from_env)
         end
         offers.reject { |offer| Money.over_max?(offer[:amount], offer[:currency], @max_price) }
       end
@@ -278,13 +280,18 @@ module Portage
         )
       end
 
-      # Buyable first, then cheapest, then unpriced (see Decisions.rank —
-      # core's Support::OfferRanking, the rule portage-ucp-decision's
-      # OfferRanking wraps), so an agent loop ranking its own candidate list
-      # gets the same order this command prints. Sorting on price alone
-      # would float a browse-only store above one you can actually check
-      # out from, which is the wrong answer to "buy me this".
-      def rank(offers) = Decisions.rank(offers)
+      # The offers whose names say most of what was asked for first (see
+      # Relevance), and among equals core's Support::OfferRanking: buyable,
+      # then cheapest, then unpriced.
+      #
+      # An offer source that hasn't probed the store says `checkout: nil`.
+      # That is "not checked yet", not "can't", so only a plain `false` ranks
+      # as unbuyable. Treating nil as false put every Shopify catalog hit
+      # below whatever an indexed store happened to answer.
+      def rank(offers)
+        ranked = Portage::Ucp::Support::OfferRanking.rank(offers) { |o| [o[:checkout] != false, o[:amount]] }
+        ranked.sort_by.with_index { |offer, index| [-Relevance.score(@query, offer), index] }
+      end
 
       # --- Shapes ---
 
@@ -333,6 +340,20 @@ module Portage
       def no_backends_message
         "No search backend available — set BRAVE_SEARCH_API_KEY or EXA_API_KEY, " \
           "or list stores in ~/.portage/stores.yml."
+      end
+
+      KEYLESS_NOTICE = "No web search key is set, so this covers only Shopify's catalogue, stores Portage " \
+                       "already knows and exact brand names. For more stores and better matches, add a Brave " \
+                       "or Exa key with `portage setup`.".freeze
+      private_constant :KEYLESS_NOTICE
+
+      # Offers did come back, but from a narrow search: say so, or thin
+      # results read as all there is. #keyed_backend_hint covers coming back
+      # with nothing.
+      def keyless_notice
+        return {} if @store || @backends.any? { |backend| SearchBackends.web?(backend) }
+
+        { notice: KEYLESS_NOTICE }
       end
 
       # DuckDuckGo's free Instant Answer API is the keyless default, but it

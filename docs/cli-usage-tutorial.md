@@ -268,7 +268,7 @@ local list to route queries to instead, built from sources you can read:
 
 ```bash
 portage index sources                     # what each source fetches, and its file path
-portage index build                       # every default source (Shopify's open catalog, your stores.yml)
+portage index build                       # the stores in your stores.yml
 portage index show --stores --json
 portage index add https://thelightyard.co.uk --crawl   # read one store's catalogue too
 portage index search "bathroom pendant"                # search it locally, no request

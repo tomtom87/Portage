@@ -339,7 +339,7 @@ module Portage
           return if @known_cache_checked
 
           @known_cache_checked = true
-          @known.fetch_if_missing!
+          @known.fetch_if_due!
         end
 
         def origins_for_products(query)

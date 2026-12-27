@@ -123,9 +123,10 @@ Source: `cli/find.rb` (`report`, `offer`, `store_summaries`), `cli.rb` (`run_fin
 | `query` | string | The search text. |
 | `candidates` | array | Stores the search backends suggested. Each has `origin`, `source`, `handoff_only`. |
 | `stores` | array | Candidates that were probed, plus hand-off-only ones. Each has `origin`, `source`, `checkout`, `handoff_only`. |
-| `offers` | array | Ranked offers. Buyable first, then cheapest, then unpriced. |
+| `offers` | array | Ranked offers. Those whose name, page slug and store host cover most of the query's words first, then buyable (`checkout` isn't `false`), then cheapest, then unpriced. |
 | `message` | string or null | A summary, or the reason nothing was found. |
 | `search_id` | string | Names the saved search (`se_` and 8 hex digits) for `pick --search`. Omitted when no offers were saved. |
+| `notice` | string | Only when no web search key is set: the search was narrow, and a Brave or Exa key widens it. Tell the user once. Absent with `--store`. |
 
 `stores[].checkout` is `true` when the store advertises both cart and checkout. Hand-off-only hosts are listed with `checkout: false` and are never fetched.
 
@@ -577,7 +578,7 @@ Source: `cli/ask.rb`, `cli.rb` (`run_ask`)
 
 `portage compare <url> --product-id ID [--id VALUE ...] [--results N] [--max-price N] --json`
 
-Finds the same product at other stores. It returns the [find report](#find) shape. Offers are re-ranked by match tier, then buyable, then price, and the origin store is excluded.
+Finds the same product at other stores. It returns the [find report](#find) shape. Offers are re-ranked by match tier, then buyable, then price, and the origin store is excluded. `unconfirmed` offers go by how much of the product's name they share before price.
 
 Source: `cli/compare.rb`
 

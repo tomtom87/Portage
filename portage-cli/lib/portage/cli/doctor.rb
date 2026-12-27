@@ -260,8 +260,8 @@ module Portage
       end
 
       def no_index_message
-        "No local index yet — run `portage index build` to give `find` a list of " \
-          "stores/products on top of stores.yml and web search."
+        "No local index yet — `portage index add URL` gives `find` a store to search on top of web search, " \
+          "and `portage index build` adds the ones in stores.yml."
       end
 
       def database_message(info)

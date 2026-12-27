@@ -146,6 +146,7 @@ module Portage
         # @return [Array<Hash>] the Find#offer shape, one per merchant
         #   variant the catalog returned; empty on any failure.
         def offers(query, limit: 10, context: nil)
+          attempts ||= 0
           products = Timeout.timeout(TIMEOUT) do
             CatalogProducts.from(
               session.search_catalog(query: query, limit: limit, context: context || BuyerContext.from_env,
@@ -153,6 +154,10 @@ module Portage
             )
           end
           products.filter_map { |product| offer(product) }
+        rescue MCP::Client::RequestHandlerError
+          # The catalog now and then answers "Internal error", quickly, to a
+          # search that works when asked again.
+          (attempts += 1) < 2 ? retry : []
         rescue StandardError
           []
         end

@@ -4732,3 +4732,53 @@ build a `portage watch ... --json` argument list and add no behaviour of their o
 - **A long check can outlast MCP's 120 seconds.** Each result is saved as it is found,
   and a repeat skips what was checked in the last hour, so the description says to
   `list` and check again. OpenClaw gives a check of every watch 30 minutes.
+
+## 84. `find` ranks on relevance before price (2026-12-27)
+
+`find` ranked buyable, then cheapest. Nothing asked whether an offer was the thing
+searched for, and a store's catalog search answers with its nearest product even when
+it sells nothing of the kind. Shopify catalog offers carry `checkout: nil` (nobody has
+probed the store), which the rule read as "can't buy" and put last. So the good results
+were there and at the bottom: "wireless headphones" led with a $1.49 speaker part.
+
+- **`Relevance.score` is the share of the query's words in the offer's title, page slug
+  and store host.** Price order still applies among equals. It is word matching, so it
+  misses synonyms ("couch", "sofa"). That is why it orders offers and never drops one.
+- **It lives in the CLI, not in core's `OfferRanking`.** That rule takes a buyable flag
+  and an amount, and has neither the query nor a title.
+- **`checkout: nil` ranks as buyable.** Buying probes the store anyway and hands off if
+  it can't.
+- **What follows "for" counts half,** unless the thing asked for is named before it.
+  "Filter basket for espresso machine" isn't an espresso machine; "case for iPhone 15"
+  is an iPhone 15 case.
+- **An open watch needs a full match.** A wrong first result costs a glance. A wrong
+  alert is a false price drop, and it ends the watch.
+
+Checked on live keyless searches, judging the first result by eye: 30 used while
+writing the rule, then 10 it hadn't seen. The right kind of product came first in 10 of
+40 before and 39 after. The miss is "wedding ring", which finds a wedding ring charm.
+Not tried with a Brave or Exa key.
+
+Not done: prices in different currencies are still compared as bare numbers, and the
+same product from two sources is listed twice.
+
+## 85. `index build` doesn't sweep Shopify's catalog by default (2026-12-27)
+
+Shopify's catalog usage guidelines rule out bulk harvesting, standing product databases
+and redistribution, and cap caching at 24 hours. The default build ran one query per
+top-level category and kept what came back. `shopify_catalog` is now opt-in, so the
+default is `stores_file` alone. `find`'s live catalog search is unchanged.
+
+The published `known-stores/{stores,products}.json` came from that sweep too (221 stores,
+396 products), so they were replaced, not trimmed:
+
+- **The new list comes from Wikidata,** which is CC0. One query for the 500 best-known
+  shops and brands gave 491 sites; 46 answered `/.well-known/ucp`. Five were left out by
+  hand: adult, alcohol, a mobile carrier, a wrong-country storefront and a toy line that
+  only points at its parent's shop. 41 stores, no products.
+- **They carry no category,** so `find` asks one only when the query names it. Generic
+  queries go to live search.
+- **A cached list is fetched again after a week.** It used to stay until `doctor` or
+  `index refresh` ran, so a store taken off the list never left most machines.
+- **`find` asks the live catalog for 10 offers, not 5** (same time to answer), and
+  retries once on "Internal error", which came back for 3 of 33 calls while testing.

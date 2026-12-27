@@ -28,7 +28,12 @@ module Portage
         # nothing; `portage browser import` writes those entries itself
         # (see Sources::Browser). `storefront_products` sends up to 21
         # requests a store, so it runs only when named.
-        DEFAULT_NAMES = %w[shopify_catalog stores_file].freeze
+        #
+        # `shopify_catalog` isn't a default either: Shopify's catalog usage
+        # guidelines (https://shopify.dev/docs/agents/catalog) rule out bulk
+        # harvesting and standing product databases. `find` still searches that
+        # catalog live, which is what it is for.
+        DEFAULT_NAMES = %w[stores_file].freeze
 
         def self.all = ALL.values.map(&:call)
 

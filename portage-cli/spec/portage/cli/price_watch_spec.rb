@@ -100,6 +100,15 @@ RSpec.describe Portage::Cli::PriceWatch do
     expect(@asked).to eq(query: "mug")
   end
 
+  it "never alerts on a cheap product that isn't what an open search asked for" do
+    watches.add(query: "aa batteries", target: "20", currency: "USD")
+    ipod = offer(title: "Battery for Apple iPod Shuffle", amount: 699)
+    real = offer(title: "Energizer AA Battery 24 Pack", amount: 1095)
+
+    expect(check(offers: [ipod]).first).to include(outcome: "not_found", message: /every word/)
+    expect(check(watches.all.first["id"], offers: [ipod, real]).first).to include(outcome: "hit", amount: 1095)
+  end
+
   it "counts misses in a row, and says when the store didn't answer" do
     watches.add(**item)
     id = watches.all.first["id"]

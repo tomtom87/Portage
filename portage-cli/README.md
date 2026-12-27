@@ -324,9 +324,10 @@ yourself:
 | The cheapest match at any store | `portage watch add --query "enamel camping mug" --target 20 --currency USD` |
 
 `--target` is in ordinary money (`45` or `45.50`), and `--currency` is what the
-store charges in: Portage doesn't convert. A search across any store can match
-the wrong thing, such as a spare part, so watch one item when you can. It also
-uses your web search key on every check.
+store charges in: Portage doesn't convert. A search with no `--product-id` only
+counts offers whose name has every word of `--query`. It can still match the
+wrong thing, such as a spare part, so watch one item when you can. A search
+across any store also uses your web search key on every check.
 
 **Run it every day.** Portage has no background process, so something has to run
 `portage watch check`. With cron, use the full path from `which portage`:
@@ -610,9 +611,8 @@ standing, local list of stores and products to route queries to instead,
 built from sources you can read (`portage index sources`):
 
 ```bash
-portage index build                          # every default source
-portage index build --sources shopify_catalog,stores_file
-portage index build --queries queries.txt    # one query per line, instead of the built-in taxonomy sweep
+portage index build                          # the stores in your stores.yml
+portage index build --sources stores_file,wikidata
 portage index refresh                        # re-verify entries older than 7 days, add new ones
 portage index show --stores --json
 portage index show --products --page 2 --json   # 50 a page; --per-page N
@@ -631,7 +631,7 @@ probes per run), throttled, with progress output. Sources:
 
 | Source | Fetches | Default |
 | --- | --- | --- |
-| `shopify_catalog` | Merchant origins and product identities, one query per top-level taxonomy node, from `catalog.shopify.com`'s open catalog | on |
+| `shopify_catalog` | Merchant origins and product identities, one query per top-level taxonomy node, from `catalog.shopify.com`'s open catalog. `--queries FILE` replaces those queries, one per line | opt-in (`--sources shopify_catalog`). Shopify's [usage guidelines](https://shopify.dev/docs/agents/catalog) rule out bulk harvesting and standing product databases, so check them first |
 | `stores_file` | Your own `~/.portage/stores.yml` | on |
 | `browser` | Whatever `portage browser import` (below) already saved — this source itself never reads a browser | opt-in (`--sources browser`); yields nothing unless you've run `browser import` |
 | `wikidata` | Retailers'/brands' official sites via a public SPARQL query | opt-in (`--sources wikidata`) |
@@ -655,10 +655,12 @@ candidate.** It never feeds `Policy#merchant_allowlist` and never counts as
 still is) never gets to complete a purchase on its own.
 
 **Known-stores, fetched, not built by you.** The repo itself publishes
-`known-stores/{stores,products}.json` — built the same way, just by the
-maintainer — over jsdelivr's `@main` CDN. `find` uses it automatically
-(cached at `~/.portage/index/known-*.json`, refreshed on `index
-build`/`refresh` or when `doctor` sees it's more than 7 days stale) even
+`known-stores/{stores,products}.json` over jsdelivr's `@main` CDN: a short
+list of well-known brands from Wikidata (public domain) whose own sites
+answered the UCP probe. It has no products in it. `find` uses it
+automatically when you name one of those brands (cached at
+`~/.portage/index/known-*.json` and fetched again once it's more than 7 days
+old) even
 before you ever run `index build` yourself; your own entries always win over
 it on a conflict. `index build --export DIR` writes a PR-ready copy with
 personal (browser-derived) entries stripped, for anyone who wants to
@@ -1231,8 +1233,9 @@ report's own sentence), `store`, `query`, `checkout_url`, `checkout_id`,
 `source`, `totals` and `warnings`. Any 2xx counts as delivered; the POST
 gives up after 5 seconds and reports `notify_error` instead.
 
-`portage find`'s offer order comes from `Support::OfferRanking`: buyable
-first, then cheapest, then unpriced.
+`portage find` puts the offers whose names say most of what you searched for
+first (`Portage::Cli::Relevance`, plain word matching). Among equals,
+`Support::OfferRanking` decides: buyable first, then cheapest, then unpriced.
 
 ### Environment file
 
@@ -1319,8 +1322,8 @@ The variables are used in two ways:
    for a day, hits for six hours) so repeat searches don't re-probe the same
    hosts. A tool that fans out an unsolicited request per host per invocation
    is a crawler; this one isn't.
-3. **Search the survivors' catalogs** and merge the offers, buyable stores
-   first, then cheapest.
+3. **Search the survivors' catalogs** and merge the offers: the closest match
+   to your words first, then buyable stores, then cheapest.
 
 **`--yes` is not enough to buy from a search result.** With a URL you chose the
 merchant; without one a search ranker chose it, so the merchant has to be named
@@ -1328,6 +1331,10 @@ by a person — either `--store`, or an interactive pick from the listed offers.
 A piped or CI run with no `--store` prints the offers and stops.
 
 ### Search backends
+
+**Add a Brave or Exa key for good results.** With no key, `find` covers only
+Shopify's catalogue, stores Portage already knows and exact brand names, and it
+says so under the results. `portage setup` asks for a key.
 
 Every backend talks to a documented API. None of them parse a results page:
 scraping a search engine is the same class of ToS violation `portage buy`

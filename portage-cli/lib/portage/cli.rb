@@ -1686,6 +1686,7 @@ module Portage
 
     def self.run_index_build(argv, refresh:)
       opts = parse_index_build_options(argv)
+      warn_unused_queries(opts)
       builder = Index::Builder.new(sources: index_sources(opts[:sources]), out: opts[:json] ? nil : $stdout)
       result = if refresh
                  builder.refresh(queries: opts[:queries], dry_run: opts[:dry_run], export: opts[:export])
@@ -1694,6 +1695,13 @@ module Portage
                end
       puts opts[:json] ? JSON.pretty_generate(result) : format_index_build(result)
       0
+    end
+
+    # Only shopify_catalog searches, and it runs only when named.
+    def self.warn_unused_queries(opts)
+      return if opts[:queries].nil? || Array(opts[:sources]).include?("shopify_catalog")
+
+      warn "portage: --queries does nothing without --sources shopify_catalog (see `portage index sources`)."
     end
 
     def self.index_sources(names) = names ? Index::Sources.by_name(names) : nil
@@ -2221,6 +2229,7 @@ module Portage
       lines = [report[:message].to_s]
       report[:offers].each_with_index { |offer, index| lines << "  #{index + 1}. #{one_line(offer_line(offer))}" }
       lines << "  search: #{report[:search_id]} (portage pick --search #{report[:search_id]})" if report[:search_id]
+      lines << report[:notice] if report[:notice]
       lines.join("\n")
     end
 
@@ -2229,7 +2238,7 @@ module Portage
 
     def self.offer_line(offer)
       parts = ["#{offer[:store]} — #{offer[:title]} (#{offer[:product_id] || offer[:url]})", format_price(offer)]
-      parts << "browse only" unless offer[:checkout]
+      parts << "browse only" if offer[:checkout] == false
       parts << "unverified, may be sold" if offer[:unverified]
       parts << "ref #{offer[:offer_ref]}" if offer[:offer_ref]
       parts.join(" — ")
@@ -2246,7 +2255,7 @@ module Portage
 
     def self.compare_offer_line(offer)
       parts = ["[#{offer[:match]}] #{offer[:store]} — #{offer[:title]} (#{offer[:product_id]})", format_price(offer)]
-      parts << "browse only" unless offer[:checkout]
+      parts << "browse only" if offer[:checkout] == false
       parts << "ref #{offer[:offer_ref]}" if offer[:offer_ref]
       parts.join(" — ")
     end

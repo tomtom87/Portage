@@ -68,9 +68,10 @@ PORTAGE_SHIP_POSTAL_CODE="16501"
 portage find --query "burton snowboards" --json
 ```
 
-`find` works with no keys. Its default search, DuckDuckGo's keyless API, resolves brand
-and store names ("burton snowboards") but not open-ended queries ("waterproof hiking
-boots"). For those, add a Brave (`BRAVE_SEARCH_API_KEY`) or Exa (`EXA_API_KEY`) key.
+**Add a search key for good results:** Brave (`BRAVE_SEARCH_API_KEY`) or Exa (`EXA_API_KEY`).
+Without one, `find` still works, but it covers only Shopify's catalogue, stores Portage
+already knows and exact brand names (DuckDuckGo's keyless API finds "burton snowboards",
+not "waterproof hiking boots").
 Google search keys stop working on 2027-01-01. Each offer comes back with its store, title, price in minor units
 (`52995` is $529.95) and whether the store supports automated checkout.
 

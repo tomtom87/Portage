@@ -1,4 +1,6 @@
 require_relative "find"
+require_relative "decisions"
+require_relative "relevance"
 require_relative "handoff_host"
 
 module Portage
@@ -114,10 +116,15 @@ module Portage
         offers = result[:offers].reject { |o| origin_store?(o) }
         excluded_origin = result[:offers].length - offers.length
         scored = offers.map { |o| o.merge(match: match_tier(o)) }
-        ranked = Decisions.rank(scored).sort_by.with_index { |o, index| [TIER_RANK[o[:match]], index] }
+        ranked = Decisions.rank(scored).sort_by.with_index { |o, index| [TIER_RANK[o[:match]], doubt(o), index] }
         kept = ranked.first(@result_limit)
         result.merge(offers: kept, message: compare_summary(kept, ranked.length - kept.length, excluded_origin))
       end
+
+      # A shared barcode or SKU says it is the same product, so price decides.
+      # An unconfirmed offer has only its name to go on, and the cheapest of
+      # those is usually something else.
+      def doubt(offer) = offer[:match] == :unconfirmed ? -Relevance.score(@query, offer) : 0
 
       def origin_store?(offer) = parse_http(offer[:store])&.host.to_s.casecmp?(@origin_host)
 
