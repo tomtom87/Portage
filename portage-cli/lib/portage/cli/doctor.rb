@@ -78,7 +78,7 @@ module Portage
           dot_env_finding,
           *seller_findings,
           decision_backend_finding, checks_finding,
-          search_backend_finding,
+          search_backend_finding, store_checks_finding,
           agent_profile_finding,
           index_finding,
           handoff_finding, retailer_offer_sources_finding,
@@ -198,6 +198,19 @@ module Portage
         Finding.new(check: "post_quantum", level: "info", details: { supported: false },
                     message: "#{OpenSSL::OPENSSL_LIBRARY_VERSION} has no post-quantum key exchange. Connections are " \
                              "still encrypted as usual. A Ruby built with OpenSSL 3.5 or newer turns it on.")
+      end
+
+      # How an agent learns, on a fresh install or after an upgrade, that
+      # `check` and a dry run report on the store (StoreSignals), and which
+      # optional keys would add to it.
+      def store_checks_finding
+        keys = SetupWizard::Steps::StoreChecks::FIELDS.keys
+        missing = keys.select { |key| ENV.fetch(key, "").empty? }
+        optional = " Optional keys not set: #{missing.join(', ')} (`portage setup` asks for them)." if missing.any?
+        Finding.new(check: "store_checks", level: "info", details: { set: keys - missing, missing: missing },
+                    message: "`portage check` and `portage buy --dry-run` report on the store itself in " \
+                             "`store_signals`: domain age, lookalike name, returns policy, buyer protection, " \
+                             "outdated software, and reviews with a key.#{optional}")
       end
 
       # `find`/`buy`/OfferSources::ShopifyCatalog need

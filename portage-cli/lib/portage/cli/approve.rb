@@ -55,7 +55,8 @@ module Portage
         { quote_id: quote["quote_id"], title: quote["title"] || offer&.dig("title"), store: quote["store"],
           product_id: quote["product_id"], qty: quote["qty"], total: quote["total"], currency: quote["currency"],
           total_display: quote["total"] ? Money.format_amount(quote["total"], quote["currency"]) : "unknown",
-          url: quote["url"] || offer&.dig("url"), approved_by: quote["approved_by"] }
+          url: quote["url"] || offer&.dig("url"), approved_by: quote["approved_by"],
+          store_notes: Array(quote["store_notes"]) }
       end
 
       def self.fallback_offer(quote, history)
@@ -94,6 +95,7 @@ module Portage
       def ask(summary)
         @prompt.say("#{summary[:title] || summary[:product_id]} — #{summary[:store]}")
         @prompt.say("  qty #{summary[:qty]}, total #{summary[:total_display]}#{" — #{summary[:url]}" if summary[:url]}")
+        summary[:store_notes].each { |note| @prompt.say("  note: #{note}") }
         yes = @prompt.confirm("Buy #{self.class.describe(summary)}?", view: -> { page(summary)[:message] })
         return approve(summary, HumanPrompt::BY_PERSON) if yes
 

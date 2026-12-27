@@ -52,17 +52,17 @@ module Portage
       # Doctor) rather than a plain "nothing found".
       def self.only_duckduckgo?(backends) = backends.map(&:name) == ["duckduckgo"]
 
-      def self.get_json(uri, params: {}, headers: {})
+      def self.get_json(uri, params: {}, headers: {}, route: :search)
         uri = uri.dup
         uri.query = URI.encode_www_form(params) unless params.empty?
-        response = request(uri, headers)
+        response = request(uri, headers, route)
         response.is_a?(Net::HTTPSuccess) ? JSON.parse(response.body) : nil
       rescue StandardError
         nil
       end
 
-      def self.request(uri, headers)
-        Portage::Ucp::Support::Connection.start(uri, route: :search, open_timeout: OPEN_TIMEOUT,
+      def self.request(uri, headers, route = :search)
+        Portage::Ucp::Support::Connection.start(uri, route: route, open_timeout: OPEN_TIMEOUT,
                                                      read_timeout: READ_TIMEOUT) do |http|
           http.get(uri.request_uri, UserAgent.headers.merge(headers))
         end

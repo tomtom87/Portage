@@ -251,9 +251,20 @@ never contacts a hand-off-only host. WebMCP is read only from a tab your Portage
 browser profile already has open on the store; it never launches a browser.
 Takes the `--proxy*` flags.
 
+It also reports on the store itself, as does every `buy --dry-run`: how old the
+domain is, whether its name is close to a store you've bought from, whether the
+account that gets paid has changed since last time, whether it links a returns
+policy, offers PayPal or Klarna, or announces PHP or WordPress versions with known
+holes. With your own `TRUSTPILOT_API_KEY` or `GOOGLE_SAFE_BROWSING_API_KEY` in
+`~/.portage/.env` (`portage setup` asks for both) it adds the store's rating and
+Google's list of dangerous sites. These are notes for you to weigh. They never
+block a purchase, and no notes doesn't mean a store is safe. Fields, and what is
+sent to whom: [Store signals](../docs/api/cli-json.md#store-signals).
+
 Store addresses are always `https`, except on your own machine or private network.
 If a store's certificate doesn't check out, as with a poisoned DNS record on public
 Wi-Fi, `buy` stops with `untrusted_connection` and opens nothing.
+
 ### Ask
 
 `portage ask <url> "question" [--product-id ID ...] [--conversation ID] [--json]`
@@ -648,7 +659,7 @@ doctor` reports which of the five are active.
 On a TTY, `portage setup` (or `portage doctor`/`portage configure` when
 nothing is configured yet) walks through setup interactively, one skippable
 step at a time, never echoing a secret back: shipping address, search API
-keys, retailer offer source keys, the agent profile, browser import, index
+keys, retailer offer source keys, store check keys, the agent profile, browser import, index
 build, spending policy caps, and hand-off target/hand-off-only hosts. Each
 step delegates to the real command it configures — nothing is
 reimplemented — so it behaves exactly like running that command yourself.

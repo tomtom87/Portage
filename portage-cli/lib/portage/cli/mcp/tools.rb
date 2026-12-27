@@ -239,7 +239,8 @@ module Portage
             description: "Read a store's UCP manifest and report how Portage can buy there: verdict " \
                          "automated, browse_only (searchable, no UCP checkout), webmcp, handoff (the shopper pays " \
                          "in their browser) or unsupported, " \
-                         "with platform and next_step. Use it before quoting at a store you haven't bought " \
+                         "with platform, next_step and store_signals (domain age, reviews, returns, who gets paid); " \
+                         "pass its notes on to the shopper. Use it before quoting at a store you haven't bought " \
                          "from; it does not search products (find_products does). Makes plain GET requests " \
                          "only, never a cart. Read-only. #{UNTRUSTED}",
             properties: { url: STORE_URL },
@@ -323,7 +324,8 @@ module Portage
             description: "Price a purchase without buying it: always a dry run, never a charge. Name the " \
                          "item by offer (an offer_ref from find_products or compare_prices), or by store " \
                          "URL with query and product_id; optional qty. Returns outcome, the real total " \
-                         "with shipping and taxes, warnings, checkout_mismatch and a quote_id (qt_...). It " \
+                         "with shipping and taxes, warnings, store_signals (tell the shopper its notes before they " \
+                         "approve), checkout_mismatch and a quote_id (qt_...). It " \
                          "writes the quote and a history entry locally. Show the shopper the exact total; " \
                          "the quote is only bought after they say yes to it: next call approve_quote with " \
                          "their relayed yes, then buy_quote, or hand_off to let them pay in their own " \
