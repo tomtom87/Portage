@@ -178,11 +178,10 @@ module Portage
         return unless SearchBackends.only_duckduckgo?(backends)
 
         Finding.new(check: "search_backend", level: "info",
-                    message: "Only DuckDuckGo's free Instant Answer API is active for `portage find`/" \
-                             "`portage buy` without a URL — it resolves specific brand/product names, not " \
-                             "open-ended search terms. Set BRAVE_SEARCH_API_KEY or EXA_API_KEY for " \
-                             "real web search, or list known stores in " \
-                             "~/.portage/stores.yml.")
+                    message: "No web search key is set, so `portage find` covers only Shopify's catalogue, stores " \
+                             "Portage already knows and exact brand names (DuckDuckGo). For better results, add a " \
+                             "Brave or Exa key with `portage setup` (BRAVE_SEARCH_API_KEY or EXA_API_KEY), or " \
+                             "list stores in ~/.portage/stores.yml.")
       end
 
       def google_search_finding
