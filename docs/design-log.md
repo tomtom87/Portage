@@ -4453,3 +4453,32 @@ a check which run it is in.
 
 Release set 0.26.0 carries it: `portage-cli` 0.18.0 and the `buy` plugin
 0.12.0. `server.json` goes from 0.20.0 to 0.21.0.
+
+## 75. A quote pins the item, not the search that found it (2026-12-27)
+
+`docs/plans/multi-item-checkout.md` Phase 1. Planning baskets turned up a gap in
+single-product quotes. `save_quote` stored the caller's `--product-id`, and
+`buy --quote` searched and chose again. With stubbed stores and an unchanged
+price, a quote for size M bought size L once M sold out, and a quote with no
+product id bought whatever the store ranked first that day. Both reported
+`purchased` with no warnings, because `reconcile_checkout` compared the checkout
+with the new choice, not with what was approved.
+
+A dry run now reports the id it sent to the store (`requested`), the quote saves
+it as `item_id`, and `Buy` takes it as `quote_item_id:`.
+
+Passing the pin as `product_id` was the smaller change, and it isn't enough. When
+a quoted product had no variants, its item id is the product's own id. If the
+store adds sizes later, that id still matches the product and `line_item_id_of`
+picks a size again. So `select_product` accepts a product only if the id it would
+send is the pinned one.
+
+The pinned item is sent even when the catalogue says it's sold out. §43 found
+search and cart disagreeing about stock on live stores, so the store decides: it
+refuses, or drops the line and the mismatch check stops the run.
+
+Quotes with no `item_id` are refused rather than honoured, approved or not,
+because nobody can say what they would buy. They answer `quote_changed`, which
+agents already handle by pricing again and asking again. The check sits in
+`Cli.buy_from_quote` and `Approve`, which the MCP server and the OpenClaw plugin
+both reach by running the CLI.

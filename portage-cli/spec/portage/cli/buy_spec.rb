@@ -1676,6 +1676,7 @@ RSpec.describe Portage::Cli::Buy do
         expect(report[:checkout_url]).to be_nil
         expect(report[:would]).to eq(line_items: [{ product_id: "p1", quantity: 1 }],
                                      handoff_checkout: "proceed_to_checkout", autofill: false)
+        expect(report[:requested]).to eq([{ item_id: "p1", title: "Cold Brew", quantity: 1 }])
         %w[add_to_cart get_cart proceed_to_checkout].each do |tool|
           expect(page).not_to have_received(:execute_tool).with(tool, anything)
         end

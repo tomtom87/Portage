@@ -151,7 +151,7 @@ model provider's SDK.
 ### Keep the approval on your side
 
 The model can ask to buy. Only the person can approve. Put that rule in your code, not in
-the prompt. The dry run gives you a `quote_id` that pins the store, product, quantity and
+the prompt. The dry run gives you a `quote_id` that pins the store, exact item, quantity and
 total the person saw; `buy --quote QUOTE_ID --yes` buys exactly that, and refuses with
 `quote_changed` (nothing charged) if the real checkout costs more. Each quote is used once.
 

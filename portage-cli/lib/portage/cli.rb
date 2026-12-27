@@ -487,9 +487,13 @@ module Portage
     # `--dry-run`) of a quote that isn't approved enough for
     # `--require-approval` is refused with `needs_approval` before Buy
     # runs, so it never charges and never hands off.
+    #
+    # A quote that doesn't name its exact item is refused before that, even
+    # if it was approved: the person can't have approved what it would buy.
     def self.buy_from_quote(parsed)
       quote = usable_quote(parsed)
       return 1 unless quote
+      return refuse_quote(parsed, quote, Approve.unpinned(quote)) unless Quotes.pinned?(quote)
 
       level = ApprovalPolicy.level
       if real_run?(parsed) && !ApprovalPolicy.satisfied?(quote, level)
@@ -497,11 +501,14 @@ module Portage
       end
 
       parsed[:quote_record] = quote
-      buy = parsed[:buy]
-      buy.merge!(qty: quote["qty"], product_id: quote["product_id"], query: quote["query"].to_s)
-      buy.merge!(quote_total: quote["total"], quote_currency: quote["currency"], quote_store: quote["store"],
-                 quote_title: quote["title"], quote_id: quote["quote_id"])
+      parsed[:buy].merge!(quote_options(quote))
       execute_buy(parsed, quote["store"])
+    end
+
+    def self.quote_options(quote)
+      { qty: quote["qty"], product_id: quote["product_id"], query: quote["query"].to_s,
+        quote_total: quote["total"], quote_currency: quote["currency"], quote_store: quote["store"],
+        quote_title: quote["title"], quote_id: quote["quote_id"], quote_item_id: quote["item_id"] }
     end
 
     def self.usable_quote(parsed)
@@ -518,8 +525,13 @@ module Portage
 
     def self.refuse_unapproved_quote(parsed, quote, level)
       summary = Approve.summary(quote)
+      refuse_quote(parsed, quote, Approve.needs_approval(summary, message: approval_message(summary, level)))
+    end
+
+    # A quote turned down before Buy runs, so before any store call.
+    def self.refuse_quote(parsed, quote, refusal)
       report = { url: quote["store"], checkout_url: nil, products: [], warnings: [], source: "none", browse: false,
-                 checkout: false }.merge(Approve.needs_approval(summary, message: approval_message(summary, level)))
+                 checkout: false }.merge(refusal)
       print_buy_report(report, nil, parsed[:json])
       buy_exit_code(report)
     end
@@ -572,9 +584,10 @@ module Portage
     end
 
     # `needs_approval` exits 0 like Buy's own `needs_confirmation`: the run
-    # did what it could and is waiting on the person.
+    # did what it could and is waiting on the person. So does every
+    # `quote_changed`, including one refused before there was a checkout.
     def self.buy_exit_code(report)
-      report[:outcome] == "needs_approval" || report[:checkout] || report[:browse] ? 0 : 1
+      %w[needs_approval quote_changed].include?(report[:outcome]) || report[:checkout] || report[:browse] ? 0 : 1
     end
 
     def self.real_run?(parsed) = parsed[:buy][:yes] && !parsed[:buy][:dry_run]
@@ -622,19 +635,27 @@ module Portage
 
     def self.save_quote(report, parsed, options)
       saved = Quotes.new.create(offer_ref: parsed[:offer_ref], store: report[:url],
-                                product_id: options[:product_id], query: options[:query], qty: options[:qty],
+                                product_id: options[:product_id], item_id: requested_item(report)[:item_id],
+                                query: options[:query], qty: options[:qty],
                                 total: report_total(report), currency: report[:currency],
                                 store_notes: report[:store_signals][:notes], **quote_page(report, parsed))
       saved ? report.merge(quote_id: saved["quote_id"]) : report
     end
 
     # What `portage approve` shows (docs/plans/human-pick-and-approve.md
-    # Phase 2): the title of what's in the checkout, else the picked
-    # offer's, and the offer's product page when the buy came from one.
+    # Phase 2): the title of the requested item's line in the checkout (a
+    # store can list a free gift first), else the item's in the search, else
+    # the picked offer's, and the offer's product page when the buy came
+    # from one.
     def self.quote_page(report, parsed)
       page = parsed[:page] || {}
-      { title: Array(report[:items]).first&.dig(:title) || page[:title], url: page[:url] }
+      requested = requested_item(report)
+      line = Array(report[:items]).find { |item| item[:id] == requested[:item_id] }
+      title = [line&.dig(:title), requested[:title], page[:title]].find { |text| !text.to_s.empty? }
+      { title: title, url: page[:url] }
     end
+
+    def self.requested_item(report) = Array(report[:requested]).first || {}
 
     # docs/plans/buy-skill-and-local-browser.md Phase 6: `--handoff-target
     # profile` gives `portage buy` a browser of its own — the Portage

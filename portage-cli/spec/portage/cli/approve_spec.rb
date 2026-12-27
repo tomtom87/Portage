@@ -11,8 +11,8 @@ RSpec.describe Portage::Cli::Approve do
   end
 
   let(:quote) do
-    @quotes.create(store: "https://shop.example", product_id: "p1", qty: 1, total: 1999, currency: "GBP",
-                   title: "Brass Wall Light", url: "https://shop.example/products/wall-light")
+    @quotes.create(store: "https://shop.example", product_id: "p1", item_id: "v1", qty: 1, total: 1999,
+                   currency: "GBP", title: "Brass Wall Light", url: "https://shop.example/products/wall-light")
   end
 
   def approve(*answers, via: "tty", **opts)
@@ -40,8 +40,8 @@ RSpec.describe Portage::Cli::Approve do
 
   it "shows the person the store notes saved with the quote" do
     terminal = FakeTerminal.new("yes")
-    noted = @quotes.create(store: "https://shop.example", product_id: "p1", qty: 1, total: 1999, currency: "GBP",
-                           store_notes: ["This domain was registered 12 days ago."])
+    noted = @quotes.create(store: "https://shop.example", product_id: "p1", item_id: "v1", qty: 1, total: 1999,
+                           currency: "GBP", store_notes: ["This domain was registered 12 days ago."])
     prompt = Portage::Cli::HumanPrompt.new(via: "tty", terminal: terminal)
     allow(prompt).to receive(:say).and_call_original
     described_class.new(quote_id: noted["quote_id"], prompt: prompt, quotes: @quotes, history: @history).call

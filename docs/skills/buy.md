@@ -26,7 +26,7 @@ hands over to this skill when you want to buy.
 The agent never chooses the store and never says yes for you. At two points it stops and asks:
 
 1. **Pick.** After a search, the agent runs `portage pick --json` and shows you the offers, each with a link to the store's product page. You choose one (or "Compare an offer across stores"). It can open a page in your browser if you ask.
-2. **Approve.** After a dry run, it shows the exact total for that offer, with the product link, and asks yes or no. A yes covers that one quote, at that total. If the price rises before it buys, `portage` refuses (`quote_changed`) and nothing is charged.
+2. **Approve.** After a dry run, it shows the exact total for that offer, with the product link, and asks yes or no. A yes covers that one quote: that exact item, at that total. If the item is gone, nothing else is bought instead. If the price rises before it buys, `portage` refuses (`quote_changed`) and nothing is charged.
 
 By default (`require_approval: any`) the agent relays your answer with `portage approve --relayed-yes`. For more assurance, run this once in your own terminal:
 

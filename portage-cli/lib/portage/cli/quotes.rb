@@ -6,7 +6,7 @@ module Portage
   module Cli
     # Local record of the priced checkouts `portage buy --dry-run` has shown,
     # one JSON file per quote under ~/.portage/quotes/. A quote is what
-    # `buy --quote QUOTE_ID --yes` later buys: it pins the store, product,
+    # `buy --quote QUOTE_ID --yes` later buys: it pins the store, exact item,
     # quantity and the total that was shown, so the run that charges can
     # refuse if the price has moved since (see Cli.buy_from_quote).
     #
@@ -22,6 +22,15 @@ module Portage
         @now = now.to_i
       end
 
+      # Quotes saved before `item_id` was recorded name at best a product,
+      # so a run could pick another size of it, or another product. Neither
+      # `buy --quote` nor `approve` takes one.
+      def self.pinned?(quote) = !quote["item_id"].to_s.empty?
+
+      # @param product_id [String, nil] what the caller asked for, often a
+      #   whole product.
+      # @param item_id [String, nil] the exact item the dry run asked the
+      #   store for, and the only one `buy --quote` will buy.
       # @param total [Integer, nil] minor units of `currency`.
       # @param title [String, nil] what the checkout holds, for `portage
       #   approve`'s summary.
@@ -29,10 +38,12 @@ module Portage
       # @return [Hash, nil] the saved quote (string keys, `quote_id` set), or
       #   nil when it couldn't be written — a quote that can't be saved just
       #   isn't offered, never a failed dry run.
-      def create(store:, product_id:, qty:, total:, currency:, query: nil, offer_ref: nil, title: nil, url: nil,
-                 store_notes: [])
+      # rubocop:disable Metrics/ParameterLists -- all keywords; one per saved field
+      def create(store:, product_id:, qty:, total:, currency:, item_id: nil, query: nil, offer_ref: nil, title: nil,
+                 url: nil, store_notes: [])
+        # rubocop:enable Metrics/ParameterLists
         quote = { "quote_id" => "qt_#{SecureRandom.hex(6)}", "offer_ref" => offer_ref, "store" => store,
-                  "product_id" => product_id, "query" => query, "qty" => qty, "total" => total,
+                  "product_id" => product_id, "item_id" => item_id, "query" => query, "qty" => qty, "total" => total,
                   "currency" => currency, "title" => title, "url" => url, "store_notes" => store_notes,
                   "created_at" => @now,
                   "approved" => false }

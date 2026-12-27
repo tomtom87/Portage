@@ -405,8 +405,9 @@ module Portage
                          "QUOTE_ID` in their own terminal. `view` opens the product page for the shopper " \
                          "and is never an approval; it cannot combine with relayed_yes. Writes only the " \
                          "local quote record; never contacts a store or spends: buy_quote does that, next. " \
-                         "Returns outcome (approved, needs_approval, quote_used, quote_not_found, viewed), " \
-                         "message and summary. #{UNTRUSTED}",
+                         "Returns outcome (approved, needs_approval, quote_used, quote_not_found, viewed, or " \
+                         "quote_changed when an older version saved the quote without the exact item: get a " \
+                         "new quote), message and summary. #{UNTRUSTED}",
             properties: {
               quote_id: QUOTE_ID,
               relayed_yes: { type: "boolean", default: false,
@@ -437,7 +438,9 @@ module Portage
                          "approve_quote, or the shopper approves in their terminal under a person-level " \
                          "policy), and stops with quote_changed, checkout_mismatch, policy_blocked, " \
                          "low_confidence or check_held rather than overspend; show those to the shopper " \
-                         "and never retry blindly. Charges the shopper's enrolled payment method at most the " \
+                         "and never retry blindly. quote_changed can also mean an older version saved the quote " \
+                         "without the exact item: get a new quote. " \
+                         "Charges the shopper's enrolled payment method at most the " \
                          "quoted total and uses up the quote; it cannot be undone from here. Only outcome purchased " \
                          "means bought (show its warnings: the final total may be above the approved one); after any " \
                          "error check list_orders before retrying. Hand-off " \

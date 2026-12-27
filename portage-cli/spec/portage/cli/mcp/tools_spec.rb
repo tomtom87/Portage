@@ -346,8 +346,8 @@ RSpec.describe Portage::Cli::Mcp::Tools do
         FileUtils.mkdir_p(File.join(home, ".portage"))
         File.write(File.join(home, ".portage", "policy.json"), JSON.generate(policy))
         quotes = Portage::Cli::Quotes.new(dir: File.join(home, ".portage", "quotes"))
-        quote = quotes.create(store: "https://s.example", product_id: "1", qty: 1, total: 1999, currency: "USD",
-                              title: "Kettle")
+        quote = quotes.create(store: "https://s.example", product_id: "1", item_id: "1", qty: 1, total: 1999,
+                              currency: "USD", title: "Kettle")
         env = { "HOME" => home, "PORTAGE_ENV_FILE" => File.join(home, ".env"), "LANG" => "en_US.UTF-8",
                 "LC_ALL" => "en_US.UTF-8" }
         with_env(env) { yield quote["quote_id"], quotes }
