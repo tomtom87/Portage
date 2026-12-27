@@ -114,14 +114,16 @@ RSpec.describe "shop-research skill scope" do
 
   # Every command in "The commands you may run" table must be one of the
   # read-only ones (checked against portage-cli's code when the skill was
-  # written): `find` and `pick --view` save only local search history.
+  # written): `find` and `pick --view` save only local search history, and
+  # `watch` saves only the price the user wants to hear about.
   it "lists only read-only portage commands as ones it may run" do
     section = text[/^## 1\. The commands you may run\n(.*?)^## /m, 1]
     table = section.lines.grep(/\A\|/).join
     commands = table.scan(/`(portage [^`]*)`/).flatten.map { |cmd| cmd.split(/ (?=["\[<A-Z]|--json)/).first }
     read_only = ["portage find --query", "portage find --store", "portage index search", "portage index show",
                  "portage check", "portage ask", "portage pick --view", "portage history", "portage doctor",
-                 "portage orders list", "portage orders status"]
+                 "portage orders list", "portage orders status", "portage watch add --offer",
+                 "portage watch check", "portage watch list", "portage watch remove"]
 
     expect(commands).not_to be_empty
     expect(commands).to all(satisfy { |cmd| read_only.include?(cmd) })

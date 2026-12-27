@@ -44,6 +44,9 @@ must be an http(s) URL (a bare host is read as https).
 portage find --store https://shop.example --query "cold brew" --json
 ```
 
+Not in a hurry? `portage watch add --offer REF --target 20` tells you when the
+price gets there (see [Watch a price](#watch-a-price)).
+
 Already have the item and want to know where else it's sold? `portage compare`
 resolves a product you name by URL + product id, then runs the same
 find pipeline against its title and ranks the results by how confident the
@@ -147,6 +150,11 @@ portage buy --quote QUOTE_ID --yes [--json] ...
 portage buy --query "..." [--store URL] [--max-price N] [--limit N] ...
 portage find --query "..." [--secondhand] [--max-price N] [--limit N] [--json]
 portage find --store URL --query "..." [--max-price N] [--json]
+portage watch add --offer REF --target N [--json]
+portage watch add --query "..." --target N --currency CUR [--store URL [--product-id ID]] [--json]
+portage watch check [WATCH_ID] [--json]
+portage watch list [--json]
+portage watch remove WATCH_ID [--json]
 portage ask <url> "question" [--product-id ID ...] [--conversation ID] [--json]
 portage compare <url> --product-id ID [--id VALUE ...] [--results N]
                        [--max-price N] [--json]
@@ -194,7 +202,7 @@ portage --version
 ```
 <!-- usage-end -->
 
-`buy`/`find`/`compare`/`doctor`/`payment enroll` (the network-touching commands —
+`buy`/`find`/`watch check`/`compare`/`doctor`/`payment enroll` (the network-touching commands —
 `orders list` and `orders reconcile` don't take these, and `orders status`
 reads them from env and config only) also accept:
 
@@ -288,6 +296,75 @@ happened and not an instruction. A store that doesn't advertise ask gets no
 request (`outcome: "not_offered"`), a hand-off-only host is never fetched
 (`handoff_only`), and a store's refusal is printed with its own code and text
 (`error`). Exits `0` only for `answered`. Takes the `--proxy*` flags.
+
+### Watch a price
+
+<!-- price-watch-start -->
+Tell Portage what you want to pay, and it tells you when a store gets there:
+
+```bash
+portage find --query "enamel camping mug"            # each offer ends with a ref
+portage watch add --offer of_1a2b3c --target 20      # tell me at 20 or less
+portage watch check                                  # look now
+portage watch list
+portage watch remove w_1a2b3c4d
+```
+
+**A watch never buys.** It doesn't quote or approve either. When the price is
+right you get the item, store, price and link, and a `portage buy --offer ...
+--dry-run` line to see the real total. Prices are before shipping and tax.
+
+`--offer` fills in the store, item and currency. You can also give them
+yourself:
+
+| You want | Command |
+| --- | --- |
+| One item at one store | `portage watch add --store shop.example --query "Enamel Mug" --product-id ID --target 20 --currency USD` |
+| One size or colour | the same, with that variant's id as `--product-id` |
+| The cheapest match at any store | `portage watch add --query "enamel camping mug" --target 20 --currency USD` |
+
+`--target` is in ordinary money (`45` or `45.50`), and `--currency` is what the
+store charges in: Portage doesn't convert. A search across any store can match
+the wrong thing, such as a spare part, so watch one item when you can. It also
+uses your web search key on every check.
+
+**Run it every day.** Portage has no background process, so something has to run
+`portage watch check`. With cron, use the full path from `which portage`:
+
+```cron
+0 9 * * * /opt/homebrew/bin/portage watch check
+```
+
+An AI agent with its own scheduler can run `portage watch check --json` instead
+and message you about any `hits`.
+
+**Choose how to be told.** Under cron nobody sees the output, so set at least one
+of these in `~/.portage/.env` first:
+
+```bash
+PORTAGE_NOTIFY_WEBHOOK_URL=https://...    # any URL that takes a JSON POST
+PORTAGE_RECONCILE_NOTIFY=webhook,macos    # adds a macOS notification
+```
+
+These are the same settings hand-offs use. The webhook gets `event:
+"price_watch_hit"` with a one-line `text`. A watch ends once it has told you. If
+the webhook fails, the watch stays on and tries again at the next check.
+
+**What a check can say**
+
+| Outcome | Meaning |
+| --- | --- |
+| `hit` | At or below your target, and not marked sold out |
+| `above_target` | Still too dear |
+| `out_of_stock` | The store says it is sold out |
+| `not_found`, `no_price`, `other_currency` | The store answered, but not with a price to compare. Not a price drop |
+| `store_unavailable`, `failed` | No usable answer. The next check tries again |
+| `checked_recently` | Checked within the last hour, so skipped. Name the watch to check it anyway |
+
+Watches live in `~/.portage/watches.json`, up to 50 of them. Sites Portage never
+contacts, such as Amazon, eBay and the resale sites, can't be watched one item at
+a time. Each check is a live request to the store, so once a day is enough.
+<!-- price-watch-end -->
 
 ### Compare
 
@@ -662,13 +739,9 @@ doctor` reports which are active.
 **Secondhand and collectables.** `portage find --query "..." --secondhand` also
 searches Craigslist, Facebook Marketplace, Depop, Vinted, Mercari, Poshmark,
 Grailed, Discogs, Reverb and eBay through a web search you have a key for:
-[Exa](https://exa.ai) (`EXA_API_KEY`), Brave (`BRAVE_SEARCH_API_KEY`) or Google
-(`GOOGLE_CSE_KEY` and `GOOGLE_CSE_CX`), tried in that order until one finds
-something. Exa is only used with this flag, and covers every eBay and Vinted
-country; Brave and Google look at ebay.com and vinted.com only. Your Google
-engine has to be set to search the whole web or these sites. Google closed this
-API to new customers and
-[ends it on 2027-01-01](https://developers.google.com/custom-search/v1/overview).
+[Exa](https://exa.ai) (`EXA_API_KEY`) first, then Brave (`BRAVE_SEARCH_API_KEY`)
+if Exa has no key or finds nothing. Exa covers every eBay and Vinted country;
+Brave looks at ebay.com and vinted.com only.
 Searches can cost money, and each service's terms are yours to check: Brave's
 [terms](https://api-dashboard.search.brave.com/terms-of-service) limit storing
 results, and Portage keeps a search's titles and links in `~/.portage/history.json`
@@ -856,6 +929,8 @@ installed, then lists anything that needs fixing:
   "Shipping address" below), naming the variables to set.
 - `env_file`: which env file was loaded (see "Environment file" below).
   Warns when other users can read it.
+- `google_search`: only if you have Google search keys, a reminder that the API
+  ends on 2027-01-01 and what to use instead.
 - The confidence gate's backend, the User-Agent, and proxy settings.
 - `index`: local and known-stores index counts and staleness (see "Local
   store index" below).
@@ -1261,8 +1336,18 @@ already refuses to commit against a merchant.
 | Allowlist | `~/.portage/stores.yml` (YAML array of URLs, optionally tagged `{url:, categories: [...]}`) or `PORTAGE_STORES` (comma-separated, untagged) | Stores you already trust. Checked first, costs no network call. Tagged entries are routed by category (see "Categories and routing" above); untagged ones are always a candidate. |
 | Index | `~/.portage/index/` (your own `portage index build`) plus the repo's published known-stores list | Ranked between Allowlist and DuckDuckGo. Sits out entirely until an index actually exists — a fresh install's behavior is unchanged. Also matches a query against an indexed *product* by name or GTIN, not just a store. |
 | DuckDuckGo | none | The [Instant Answer API](https://api.duckduckgo.com/api). Answers *entity* queries, not web queries: `burton snowboards` resolves to burton.com, `snowboard` resolves to nothing. |
-| Brave | `BRAVE_SEARCH_API_KEY` | Real web results. Set this up if you want open-ended queries to work. |
-| Google | `GOOGLE_CSE_KEY` + `GOOGLE_CSE_CX` | Programmable Search JSON API. Closed to new customers; Google ends it on 2027-01-01. |
+| Exa | `EXA_API_KEY` | Real web results. Asked first when you have a key. |
+| Brave | `BRAVE_SEARCH_API_KEY` | Real web results, and the main web search if you don't use Exa. Set up one of the two if you want open-ended queries to work. |
+| Google | `GOOGLE_CSE_KEY` + `GOOGLE_CSE_CX` | **Ending.** Used last, and only until 2027-01-01, when [Google ends this API](https://developers.google.com/custom-search/v1/overview). |
+
+Exa, Brave and Google can charge per search, so Portage stops at the first one
+that finds a store.
+
+**If you use the Google keys:** get a [Brave](https://api-dashboard.search.brave.com)
+or [Exa](https://exa.ai) key, add it with `portage setup`, and delete
+`GOOGLE_CSE_KEY` and `GOOGLE_CSE_CX` from `~/.portage/.env`. `portage doctor`
+reminds you, and so does `find` when Google is your only web search. From
+2027-01-01 Portage ignores the Google keys.
 
 Backends that have no credentials sit out; DuckDuckGo is the keyless default
 because it's the only no-key engine with a real API, and its narrowness is the

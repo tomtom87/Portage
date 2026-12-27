@@ -1,3 +1,4 @@
+require "date"
 require "net/http"
 require "uri"
 require "json"
@@ -37,19 +38,27 @@ module Portage
       # Ordered cheapest/most-trusted first: your own allowlist costs no
       # network call and needs no key, the local index next (still no
       # network call, but untrusted — see Index's own comment), DuckDuckGo
-      # needs no key, the keyed engines only participate when their
-      # credentials are actually present.
+      # needs no key, the keyed web searches last (see .web).
       def self.default
-        [Allowlist.new, Index.new, DuckDuckGo.new, Brave.new, GoogleCse.new].select(&:available?)
+        [Allowlist.new, Index.new, DuckDuckGo.new].select(&:available?) + web
       end
+
+      # The real web searches, best first, that have a key. Each search costs
+      # the user money, so callers stop at the first that finds something.
+      def self.web = [Exa.new, Brave.new, GoogleCse.new].select(&:available?)
+
+      WEB_NAMES = %w[exa brave google_cse].freeze
+
+      # @return [Boolean] true for one of .web, by name.
+      def self.web?(backend) = WEB_NAMES.include?(backend.name)
 
       # True when the only thing standing between the caller and a real web
       # search is a missing API key — i.e. DuckDuckGo's entity-only Instant
-      # Answer API is running solo, with no allowlist and no keyed backend
-      # (Brave/Google CSE) to cover the open-ended queries it can't answer.
-      # Used to decide whether "no candidates" is worth a nudge to set
-      # BRAVE_SEARCH_API_KEY / GOOGLE_CSE_KEY+GOOGLE_CSE_CX (see Find and
-      # Doctor) rather than a plain "nothing found".
+      # Answer API is running solo, with no allowlist and no keyed web search
+      # to cover the open-ended queries it can't answer. Used to decide
+      # whether "no candidates" is worth a nudge to set BRAVE_SEARCH_API_KEY
+      # or EXA_API_KEY (see Find and Doctor) rather than a plain "nothing
+      # found".
       def self.only_duckduckgo?(backends) = backends.map(&:name) == ["duckduckgo"]
 
       def self.get_json(uri, params: {}, headers: {}, route: :search)
@@ -483,9 +492,40 @@ module Portage
         end
       end
 
+      # Exa's web search (https://exa.ai/docs/reference/search), needs
+      # EXA_API_KEY. First choice when its key is set. Never asks for
+      # `contents`: that would be the page, scraped by someone else.
+      class Exa
+        ENDPOINT = "https://api.exa.ai/search".freeze
+
+        def initialize(api_key: ENV.fetch("EXA_API_KEY", nil))
+          @api_key = api_key
+        end
+
+        def name = "exa"
+
+        def available? = !@api_key.to_s.empty?
+
+        def search(query, limit: 10)
+          urls = results(query, limit: limit).map { |r| r[:url] }
+          urls.select { |u| SearchBackends.store_candidate?(u) }.first(limit)
+        end
+
+        # @param domains [Array<String>, nil] search only these sites.
+        # @return [Array<Hash>] every result (title:, url:), unfiltered.
+        def results(query, limit: 10, domains: nil)
+          data = SearchBackends.post_json(
+            URI.parse(ENDPOINT),
+            headers: { "x-api-key" => @api_key },
+            body: { query: query, type: "lite", numResults: limit, includeDomains: domains }.compact
+          )
+          Array(data && data["results"]).filter_map { |r| r["url"] && { title: r["title"], url: r["url"] } }
+        end
+      end
+
       # Brave Search API (https://api-dashboard.search.brave.com) — real web
-      # results, needs BRAVE_SEARCH_API_KEY. This is the backend to set up if
-      # you want URL-less buying to work for generic queries.
+      # results, needs BRAVE_SEARCH_API_KEY. The main web search unless there's
+      # an Exa key: set up one of the two for generic queries to work.
       class Brave
         ENDPOINT = "https://api.search.brave.com/res/v1/web/search".freeze
 
@@ -516,8 +556,10 @@ module Portage
       # Google Programmable Search (Custom Search JSON API) — needs
       # GOOGLE_CSE_KEY and GOOGLE_CSE_CX. The documented API, not the SERP.
       # Google closed it to new customers and ends it for the rest on
-      # 2027-01-01 (https://developers.google.com/custom-search/v1/overview).
+      # 2027-01-01 (https://developers.google.com/custom-search/v1/overview),
+      # so it sits out from then on. Delete this class once that has passed.
       class GoogleCse
+        ENDS_ON = Date.new(2027, 1, 1)
         ENDPOINT = "https://www.googleapis.com/customsearch/v1".freeze
 
         def initialize(api_key: ENV.fetch("GOOGLE_CSE_KEY", nil), cx: ENV.fetch("GOOGLE_CSE_CX", nil))
@@ -527,7 +569,24 @@ module Portage
 
         def name = "google_cse"
 
-        def available? = !@api_key.to_s.empty? && !@cx.to_s.empty?
+        def configured? = !@api_key.to_s.empty? && !@cx.to_s.empty?
+
+        def available? = configured? && !ended?
+
+        # What someone with Google keys needs to know, or nil without them.
+        def ending_notice
+          return unless configured?
+
+          change = if ended?
+                     "Google ended its search API on #{ENDS_ON}, so Portage no longer uses your Google key."
+                   else
+                     "Google ends its search API on #{ENDS_ON}. Portage stops using your Google key then."
+                   end
+          "#{change} Set BRAVE_SEARCH_API_KEY or EXA_API_KEY instead (`portage setup`), then delete " \
+            "GOOGLE_CSE_KEY and GOOGLE_CSE_CX from ~/.portage/.env."
+        end
+
+        def ended? = Date.today >= ENDS_ON
 
         def search(query, limit: 10)
           urls = results(query, limit: limit).map { |r| r[:url] }
