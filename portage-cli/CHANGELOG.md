@@ -6,6 +6,9 @@ pre-1.0, so APIs may still shift between minor versions.
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-27
+
+- **Changed: requires `portage-ucp` `~> 0.18`,** for its per-currency minor units.
 - **Added: resale sites are link-only.** Craigslist, Facebook, Depop, Vinted (every country), Mercari, Poshmark, Grailed, Discogs and Reverb join Walmart, eBay and Best Buy: Portage never sends them a request and hands you the page. For Craigslist and Facebook, `buy` adds a line of advice on meeting a seller. eBay's country sites (ebay.co.uk, ebay.de and so on) are covered too.
 - **Added: `find --secondhand` searches resale marketplaces.** With your own Brave, Google or Exa key it adds listings from eBay, Craigslist, Facebook Marketplace, Depop, Vinted, Mercari, Poshmark, Grailed, Discogs and Reverb. They are links only, marked `unverified: true`, with no price: Portage never opens the listing. It runs only with the flag. The buyer MCP server's `find_products` takes `secondhand`, and `portage setup` asks for the optional `EXA_API_KEY`. Google closed its search API to new customers and ends it on 2027-01-01.
 - **Added: old prices are marked as cached.** A saved offer whose price is over six hours old shows as a cached price in `pick`, with `price_cached: true` in JSON, until you search again.
