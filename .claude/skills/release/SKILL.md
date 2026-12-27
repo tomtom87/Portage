@@ -82,7 +82,7 @@ Publishing, from the repo root on merged `main`:
 
 ```
 clawhub package publish ./openclaw-plugin --family code-plugin --owner tomtom87 --source-repo tomtom87/Portage --source-commit "$(git rev-parse HEAD)" --source-ref main --source-path openclaw-plugin --changelog "..." --wait
-clawhub skill publish ./plugins/buy/skills/buy --slug portage-buy --name buy --owner tomtom87 --version <ver> --source-repo tomtom87/Portage --source-commit "$(git rev-parse HEAD)" --source-ref main --source-path plugins/buy/skills/buy --changelog "..."
+clawhub skill publish ./plugins/buy/skills/buy --slug portage-buy --name "Portage Buy: Agentic Commerce for Real Online Stores" --owner tomtom87 --version <ver> --source-repo tomtom87/Portage --source-commit "$(git rev-parse HEAD)" --source-ref main --source-path plugins/buy/skills/buy --changelog "..."
 clawhub skill publish ./plugins/buy/skills/shop-research --slug portage-shop-research --name "Shop Research" --owner tomtom87 --version <ver> --source-repo tomtom87/Portage --source-commit "$(git rev-parse HEAD)" --source-ref main --source-path plugins/buy/skills/shop-research --changelog "..."
 ```
 
