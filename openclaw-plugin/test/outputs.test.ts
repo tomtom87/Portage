@@ -27,6 +27,9 @@ const SAMPLES: unknown[] = [
   { url: "https://s.example", query: "q", ids: [], outcome: "not_offered", answer: null, links: [], conversation: null, messages: [], message: "This store doesn't offer ask." },
   { purchases: [{ url: "https://shop.example", query: "mug", outcome: "purchased", source: null, checkout_id: "c1", checkout_status: "completed", checkout_url: null, total: 2400, currency: "USD", items: [{ id: "1", title: "Mug", quantity: 2 }], message: "ok", at: 1790000000 }], searches: [] },
   { purchases: [], searches: [{ search_id: "se_0123456789ab", query: "mug", url: null, offer_count: 1, message: "m", offers: [{ offer_ref: "of_1a2b3c", found_at: 1790000000 }], at: 1790000000 }, { query: "old", offer_count: 0, message: "m", at: 1 }] },
+  { id: "w_1a2b3c4d", query: "mug", store: null, product_id: null, target: 2000, currency: "USD", status: "active", misses: 0, created_at: 1790000000 },
+  { watches: [] },
+  { hits: 1, watches: [{ id: "w_1a2b3c4d", outcome: "hit", query: "mug", target: 2000, currency: "USD", amount: 1800, offer_ref: "of_1a2b3c", misses: 0 }] },
 ];
 
 /** `doctor --json` prints a bare array of findings. */
@@ -38,10 +41,10 @@ const DOCTOR_FINDINGS = [
 describe("output schemas", () => {
   const withSchema = allTools.filter((t) => t.outputSchema);
 
-  it("covers find, find_store, check, ask, compare, doctor, history, pick, dry_run, approve, buy_quote and handoff", () => {
+  it("covers find, find_store, check, ask, compare, doctor, history, pick, dry_run, approve, buy_quote, handoff and watch", () => {
     expect(withSchema.map((t) => t.name).sort()).toEqual(
       ["portage_approve", "portage_ask", "portage_buy_quote", "portage_check", "portage_compare", "portage_doctor", "portage_dry_run",
-        "portage_find", "portage_find_store", "portage_handoff", "portage_history", "portage_pick"].sort(),
+        "portage_find", "portage_find_store", "portage_handoff", "portage_history", "portage_pick", "portage_watch"].sort(),
     );
   });
 

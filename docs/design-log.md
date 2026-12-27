@@ -4717,3 +4717,18 @@ is the one ordered list (Exa, Brave, Google) for both `find` and `--secondhand`,
 each stops at the first that answers, because these searches cost money.
 
 Not done: a watch tool for the MCP server and the OpenClaw plugin.
+
+## 83. A price watch tool for agents without a shell (2026-12-27)
+
+The MCP server has `watch_price` and the OpenClaw plugin has `portage_watch`. Both
+build a `portage watch ... --json` argument list and add no behaviour of their own.
+
+- **One tool with an `action`, not four.** Four more tools would crowd a list an agent
+  reads on every turn. A param the action doesn't take is refused, not ignored.
+- **Optional in OpenClaw.** It saves and deletes watches, and every tool there that
+  changes something is off until the user allows it.
+- **Marked destructive in MCP,** because `remove` deletes a watch. The hint covers the
+  whole tool, so a client may ask before a `check` too.
+- **A long check can outlast MCP's 120 seconds.** Each result is saved as it is found,
+  and a repeat skips what was checked in the last hour, so the description says to
+  `list` and check again. OpenClaw gives a check of every watch 30 minutes.

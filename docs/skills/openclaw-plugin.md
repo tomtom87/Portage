@@ -22,7 +22,7 @@ Some features need a newer `portage-cli` than 0.12.0:
 | Your own `checks` in `~/.portage/config.json` (`check_held`) | 0.18.0 |
 | Reports on the store (`store_signals`), the final total warning on a purchase, `total_unknown` and `untrusted_connection` | 0.20.0 |
 | Quotes that can only buy the exact item they priced (its size or colour too) | 0.20.1 |
-| Shipping status and unconfirmed payments in `portage_orders_reconcile`, `secondhand` in `portage_find`, `price_cached` | 0.21.0 |
+| `portage_watch`, shipping status and unconfirmed payments in `portage_orders_reconcile`, `secondhand` in `portage_find`, `price_cached` | 0.21.0 |
 
 With an older CLI the other tools work as before; those reports are just missing. Two optional keys add to the store report: `TRUSTPILOT_API_KEY` (ratings) and `GOOGLE_SAFE_BROWSING_API_KEY` (Google's list of dangerous sites, non-commercial use only). Set them yourself with `portage setup` or in `~/.portage/.env`. See [store signals](../api/cli-json.md#store-signals) and [checks](../api/cli-json.md#checks) for what each one sends.
 
@@ -43,7 +43,7 @@ Set these under the plugin's config in OpenClaw:
 | Key | Default | What it does |
 |---|---|---|
 | `portageBin` | `portage` | Path or name of the `portage` executable. It must be `portage` itself, or a path ending in `/portage`: the plugin refuses to start anything else. |
-| `timeoutSeconds` | `120` | Per-call timeout. Index builds and `--wait` hand-offs get a longer fixed ceiling of their own. Raise it if you run several slow `checks` (each may take 30 seconds). |
+| `timeoutSeconds` | `120` | Per-call timeout. Index builds, `--wait` hand-offs and a check of every price watch get a longer fixed ceiling of their own. Raise it if you run several slow `checks` (each may take 30 seconds). |
 | `askBeforeBuying` | `false` | Before every purchase, OpenClaw asks you to approve or deny it in your chat. See [below](#approve-or-deny-each-purchase-in-your-chat). |
 
 ## Approve or deny each purchase in your chat
@@ -74,7 +74,9 @@ Leave the setting off if you have none of these. With nowhere to ask, OpenClaw b
 
 The read-only tools are on by default: `portage_doctor`, `portage_find`, `portage_find_store`, `portage_check`, `portage_ask`, `portage_compare`, `portage_index_search`, `portage_index_show`, `portage_index_sources`, `portage_history`, `portage_orders_reconcile`, `portage_policy_show`, `portage_payment_list` and `portage_browser_profile_status`. They search and report; none of them prices a purchase, buys, or writes anything.
 
-The tools that price, approve, buy, hand off, open a browser or change the index are optional, and OpenClaw leaves them off until you allow them in its tool settings (see [plugin tools](https://docs.openclaw.ai/tools/plugin)): `portage_pick`, `portage_dry_run`, `portage_approve`, `portage_buy_quote`, `portage_handoff`, `portage_index_add`, `portage_index_remove`, `portage_index_build`, `portage_index_refresh` and `portage_browser_import`. To buy, you typically allow `portage_dry_run`, `portage_approve`, `portage_buy_quote` and `portage_handoff`.
+The tools that price, approve, buy, hand off, open a browser, change the index or save price watches are optional, and OpenClaw leaves them off until you allow them in its tool settings (see [plugin tools](https://docs.openclaw.ai/tools/plugin)): `portage_pick`, `portage_dry_run`, `portage_approve`, `portage_buy_quote`, `portage_handoff`, `portage_index_add`, `portage_index_remove`, `portage_index_build`, `portage_index_refresh`, `portage_browser_import` and `portage_watch`. To buy, you typically allow `portage_dry_run`, `portage_approve`, `portage_buy_quote` and `portage_handoff`.
+
+To [watch a price](../price-watch.md), allow `portage_watch`. It saves a target, looks it up when called, and never buys. Nothing checks by itself, so have the agent schedule a daily `check` with OpenClaw's own scheduler.
 
 The guardrails are the CLI's, and the plugin can't loosen them:
 

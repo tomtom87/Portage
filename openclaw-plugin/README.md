@@ -20,7 +20,7 @@ Some features need a newer `portage-cli` than 0.12.0:
 | Your own `checks` in `~/.portage/config.json` (`check_held`) | 0.18.0 |
 | Reports on the store (`store_signals`), the final total warning on a purchase, `total_unknown` and `untrusted_connection` | 0.20.0 |
 | Quotes that can only buy the exact item they priced (its size or colour too) | 0.20.1 |
-| Shipping status and unconfirmed payments in `portage_orders_reconcile`, `secondhand` in `portage_find`, `price_cached` | 0.21.0 |
+| `portage_watch`, shipping status and unconfirmed payments in `portage_orders_reconcile`, `secondhand` in `portage_find`, `price_cached` | 0.21.0 |
 
 With an older CLI the other tools work as before; those reports are just missing. Two optional keys add to the store report: `TRUSTPILOT_API_KEY` (ratings) and `GOOGLE_SAFE_BROWSING_API_KEY` (Google's list of dangerous sites, non-commercial use only). Set them yourself with `portage setup` or in `~/.portage/.env`. See [store signals](https://portage.readthedocs.io/en/latest/api/cli-json/#store-signals) and [checks](https://portage.readthedocs.io/en/latest/api/cli-json/#checks) for what each one sends.
 
@@ -42,7 +42,7 @@ openclaw plugins install --link ./openclaw-plugin
 
 ## Enabling the optional tools
 
-The read-only tools are on by default. The tools that price, approve, buy, hand off or edit the index are optional: OpenClaw leaves them off until you allow them. Allow the ones you want, for example `portage_dry_run`, `portage_approve`, `portage_buy_quote` and `portage_handoff` for buying, in your OpenClaw tool settings (see [plugin tools](https://docs.openclaw.ai/tools/plugin)). If the agent needs one that is off, it will tell you which, and it won't try to get round it with a shell.
+The read-only tools are on by default. The tools that price, approve, buy, hand off, edit the index or save price watches are optional: OpenClaw leaves them off until you allow them. Allow the ones you want, for example `portage_dry_run`, `portage_approve`, `portage_buy_quote` and `portage_handoff` for buying, in your OpenClaw tool settings (see [plugin tools](https://docs.openclaw.ai/tools/plugin)). If the agent needs one that is off, it will tell you which, and it won't try to get round it with a shell.
 
 ## Config
 
@@ -51,7 +51,7 @@ Set these under the plugin's config in OpenClaw:
 | Key | Default | What it does |
 |---|---|---|
 | `portageBin` | `portage` | Path or name of the `portage` executable. It must be `portage` itself, or a path ending in `/portage`: the plugin refuses to start anything else. |
-| `timeoutSeconds` | `120` | Per-call timeout. Index builds and `--wait` hand-offs get a longer fixed ceiling of their own. Raise it if you run several slow `checks` (each may take 30 seconds). |
+| `timeoutSeconds` | `120` | Per-call timeout. Index builds, `--wait` hand-offs and a check of every price watch get a longer fixed ceiling of their own. Raise it if you run several slow `checks` (each may take 30 seconds). |
 | `askBeforeBuying` | `false` | Before every purchase, OpenClaw asks you to approve or deny it in your chat. See [below](#approve-or-deny-each-purchase-in-your-chat). |
 
 ## Approve or deny each purchase in your chat
@@ -108,6 +108,7 @@ Optional (you enable them):
 | `portage_handoff` | Builds the cart and gives you the checkout to pay yourself. |
 | `portage_index_add`, `portage_index_remove`, `portage_index_build`, `portage_index_refresh` | Edit or rebuild the local store index. |
 | `portage_browser_import` | Previews, then (with `confirm: true`) saves shop domains found in your browser bookmarks and history. |
+| `portage_watch` | Saves the price you want to pay, and looks it up when asked (`action`: `add`, `check`, `list` or `remove`). Never buys, quotes or approves. Nothing checks by itself: have the agent schedule a daily `check` with OpenClaw's scheduler. |
 
 ## Safety model
 

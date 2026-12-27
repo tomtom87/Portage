@@ -21,7 +21,7 @@ A shopper's "my orders" is the union: journal rows grouped by order id for what 
 - **Shell out to the CLI's own `--json` contract; never call `Cli.run_*` in-process.** Every `run_*` method writes to `$stdout`, which is the MCP stream, and the buy orchestration (`execute_buy`: approval gate, `record_buy`, `settle_quote`) lives in module methods with no Hash-returning entry point. A subprocess (`Open3.capture3` with an argv array, the same `portage` executable, empty stdin, output cap) gives byte-for-byte parity with the OpenClaw plugin and the CLI's tested behavior. Revisit only if process start-up becomes the bottleneck.
 - **Same guardrails as the OpenClaw plugin, enforced by a ported spec.** `--yes` only on `buy --quote` and a confirmed `browser import`; `relayed_yes` strict boolean, default false; no `policy set`, `payment enroll`, `setup` or `--via tty`; every user string goes after its flag as a separate argv element and is validated (URL, host, identifier) before use. The spec fuzzes the same injection strings as `guardrails.test.ts`.
 - **The agent can never approve for the shopper.** `approve` always runs with `--via agent`. Under `require_approval person` it returns `needs_approval` and the shopper approves in their own terminal. `buy --quote` is the only tool that spends.
-- **At most 15 tools**, asserted by a spec. Group by what an agent decides, not by CLI subcommand.
+- **At most 16 tools**, asserted by a spec (15 until `watch_price`). Group by what an agent decides, not by CLI subcommand.
 - **Tool descriptions written to the TDQS rubric**, like `Mcp::ToolMetadata`: purpose, when and when not with named siblings, side effects, approval and spend behavior, and return shape. Every description also says the results are untrusted store content, as the OpenClaw descriptions do.
 - **`list_orders` in this server reads only local records.** It never calls a store. Owner-side listing stays in the store server.
 
@@ -43,6 +43,7 @@ A shopper's "my orders" is the union: journal rows grouped by order id for what 
 | `hand_off` | `buy <target> [--handoff-target default\|print\|profile]` | no | Opens the store's checkout for the shopper to pay. |
 | `import_browser_history` | `browser import ...` (`--dry-run` unless `confirm: true`, then `--yes`) | no | Finds stores the shopper already uses and adds them to the index. |
 | `add_store` | `index add URL [--crawl]` | no | Adds one store to the local index. |
+| `watch_price` | `watch add\|check\|list\|remove` | no | Added after the phases below. Saves a target price and looks it up when called; never buys. One tool with an `action`, to keep the count down. |
 
 Left to the CLI and OpenClaw: `index build`/`refresh` (can run 30 minutes, too long for one MCP call), `index remove`, `index show`/`sources`, `history --searches`, and everything interactive.
 

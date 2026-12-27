@@ -30,7 +30,8 @@
       "portage_index_remove",
       "portage_index_build",
       "portage_index_refresh",
-      "portage_browser_import"
+      "portage_browser_import",
+      "portage_watch"
     ]
   },
   "toolMetadata": {
@@ -71,6 +72,10 @@
       "sideEffecting": true
     },
     "portage_browser_import": {
+      "optional": true,
+      "sideEffecting": true
+    },
+    "portage_watch": {
       "optional": true,
       "sideEffecting": true
     }

@@ -34,6 +34,7 @@ const VALID: Record<string, Record<string, unknown>> = {
   portage_index_build: { sources: ["stores_file"], dry_run: true },
   portage_index_refresh: { sources: ["stores_file"], dry_run: true },
   portage_browser_import: { browser: "chrome", exclude: ["a.example"], confirm: false },
+  portage_watch: { action: "add", query: "q", store: "https://s.example", product_id: "1", target: 5, currency: "USD" },
 };
 
 const INJECTIONS: unknown[] = [
@@ -80,8 +81,8 @@ describe("guardrails: every registered tool, fuzzed", () => {
   const cases = [...fuzz()];
   const built = cases.map((c) => ({ ...c, argv: argvFor(c.tool, c.params) }));
 
-  it("fuzzes all 24 tools and produces plenty of accepted and rejected inputs", () => {
-    expect(new Set(cases.map((c) => c.tool)).size).toBe(24);
+  it("fuzzes all 25 tools and produces plenty of accepted and rejected inputs", () => {
+    expect(new Set(cases.map((c) => c.tool)).size).toBe(25);
     expect(built.filter((b) => b.argv).length).toBeGreaterThan(200);
     expect(built.filter((b) => !b.argv).length).toBeGreaterThan(200);
   });
@@ -166,6 +167,7 @@ describe("guardrails: every registered tool, fuzzed", () => {
       if (cmd === "payment") expect(sub, where).toBe("list");
       if (cmd === "history") expect(sub, where).toBe("list");
       if (cmd === "browser") expect(["import", "profile"], where).toContain(sub);
+      if (cmd === "watch") expect(["add", "check", "list", "remove"], where).toContain(sub);
       if (cmd === "browser" && sub === "profile") expect(argv[2], where).toBe("status");
       for (const bad of ["enroll", "remove", "revoke", "freeze", "set-default", "clear", "set"]) {
         if (cmd === "payment" || cmd === "history" || cmd === "policy") expect(sub, where).not.toBe(bad);
@@ -174,7 +176,7 @@ describe("guardrails: every registered tool, fuzzed", () => {
   });
 
   it("only ever runs the documented subcommands", () => {
-    const allowed = ["doctor", "find", "check", "ask", "compare", "index", "history", "orders", "policy", "payment", "browser", "pick", "approve", "buy"];
+    const allowed = ["doctor", "find", "check", "ask", "compare", "index", "history", "orders", "policy", "payment", "browser", "pick", "approve", "buy", "watch"];
     for (const { tool, argv } of built) {
       if (argv) expect(allowed, JSON.stringify({ tool, argv })).toContain(argv[0]);
     }
@@ -307,6 +309,12 @@ describe("guardrails: descriptions", () => {
     const t = allTools.find((x) => x.name === "portage_buy_quote")!;
     expect(t.description).toMatch(/only tool that can spend money/);
     expect(t.description).toMatch(/user approved that exact total/);
+  });
+
+  it("portage_watch says it never buys, that a hit isn't approval, and that nothing checks by itself", () => {
+    expect(text("portage_watch")).toMatch(/never buys, quotes or approves/);
+    expect(text("portage_watch")).toMatch(/not approval to buy/);
+    expect(text("portage_watch")).toMatch(/Nothing checks by itself/);
   });
 
   it("portage_browser_import warns about personal data and confirm", () => {

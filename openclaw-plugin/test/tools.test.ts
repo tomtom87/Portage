@@ -7,7 +7,7 @@ const tool = (n: string) => allTools.find((t) => t.name === n)!;
 const args = (n: string, p: Record<string, unknown> = {}) => tool(n).buildArgs(p);
 
 describe("argument building", () => {
-  it("covers exactly the 14 read-only tools (on by default) and the 10 optional ones", () => {
+  it("covers exactly the 14 read-only tools (on by default) and the 11 optional ones", () => {
     const readonly = [
       "portage_doctor", "portage_find", "portage_find_store", "portage_check", "portage_ask", "portage_compare",
       "portage_index_search", "portage_index_show", "portage_index_sources", "portage_history",
@@ -16,9 +16,9 @@ describe("argument building", () => {
     const optional = [
       "portage_pick", "portage_dry_run", "portage_approve", "portage_buy_quote", "portage_handoff",
       "portage_index_add", "portage_index_remove", "portage_index_build", "portage_index_refresh",
-      "portage_browser_import",
+      "portage_browser_import", "portage_watch",
     ];
-    expect(allTools).toHaveLength(24);
+    expect(allTools).toHaveLength(25);
     expect(allTools.filter((t) => !t.optional).map((t) => t.name).sort()).toEqual([...readonly].sort());
     expect(allTools.filter((t) => t.optional).map((t) => t.name).sort()).toEqual([...optional].sort());
   });
@@ -84,6 +84,50 @@ describe("argument building", () => {
     expect(() => args("portage_ask", { url: "https://s.example", question: "q", product_ids: "a" })).toThrow();
     expect(() => args("portage_ask", { url: "https://s.example", question: "q", product_ids: ["a b"] })).toThrow(/spaces/);
     expect(() => args("portage_ask", { url: "https://s.example", question: "q", product_ids: Array(21).fill("a") })).toThrow(/too many/);
+  });
+});
+
+describe("portage_watch", () => {
+  const watch = (p: Record<string, unknown>) => args("portage_watch", p);
+  const byQuery = { action: "add", query: "red mug", target: 45.5, currency: "USD" };
+
+  it("builds each action", () => {
+    expect(watch({ action: "add", offer: "of_1a2b3c", target: 20 })).toEqual(["watch", "add", "--offer", "of_1a2b3c", "--target", "20", "--json"]);
+    expect(watch(byQuery)).toEqual(["watch", "add", "--query", "red mug", "--target", "45.5", "--currency", "USD", "--json"]);
+    expect(watch({ ...byQuery, store: "https://s.example", product_id: "gid://x/1" })).toEqual(
+      ["watch", "add", "--query", "red mug", "--store", "https://s.example", "--product-id", "gid://x/1", "--target", "45.5", "--currency", "USD", "--json"],
+    );
+    expect(watch({ action: "check" })).toEqual(["watch", "check", "--json"]);
+    expect(watch({ action: "check", watch_id: "w_1a2b3c4d" })).toEqual(["watch", "check", "w_1a2b3c4d", "--json"]);
+    expect(watch({ action: "list" })).toEqual(["watch", "list", "--json"]);
+    expect(watch({ action: "remove", watch_id: "w_1a2b3c4d" })).toEqual(["watch", "remove", "w_1a2b3c4d", "--json"]);
+  });
+
+  it("refuses a missing or unknown action, and params the action doesn't take", () => {
+    expect(() => watch({})).toThrow(/action must be one of/);
+    expect(() => watch({ action: "buy" })).toThrow(/action must be one of/);
+    expect(() => watch({ action: "list", watch_id: "w_1" })).toThrow(/list does not take watch_id/);
+    expect(() => watch({ action: "check", offer: "of_1" })).toThrow(/check does not take offer/);
+    expect(() => watch({ ...byQuery, watch_id: "w_1" })).toThrow(/add does not take watch_id/);
+    expect(() => watch({ action: "remove" })).toThrow(/needs watch_id/);
+  });
+
+  it("refuses an add that doesn't name one item, a target and its currency", () => {
+    expect(() => watch({ action: "add", offer: "of_1" })).toThrow(/needs target/);
+    expect(() => watch({ action: "add", target: 5 })).toThrow(/needs offer, or query/);
+    expect(() => watch({ ...byQuery, currency: undefined })).toThrow(/needs offer, or query/);
+    expect(() => watch({ ...byQuery, offer: "of_1" })).toThrow(/not both/);
+    expect(() => watch({ ...byQuery, product_id: "1" })).toThrow(/needs store/);
+    expect(() => watch({ ...byQuery, store: "ftp://s.example" })).toThrow(/http/);
+    for (const target of [0, -1, "5", null, NaN]) expect(() => watch({ ...byQuery, target })).toThrow(/positive number/);
+    for (const currency of ["US", "USDT", "$", "U D"]) expect(() => watch({ ...byQuery, currency })).toThrow(/three-letter/);
+  });
+
+  it("gives a check of every watch the long timeout, and nothing else", () => {
+    const timeout = (p: Record<string, unknown>) => tool("portage_watch").timeoutFor!(p);
+    expect(timeout({ action: "check" })).toBe(1800);
+    expect(timeout({ action: "check", watch_id: "w_1" })).toBeUndefined();
+    expect(timeout({ action: "list" })).toBeUndefined();
   });
 });
 
