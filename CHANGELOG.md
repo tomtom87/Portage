@@ -9,7 +9,11 @@ this project is pre-1.0, so APIs may still shift between minor versions.
 
 ## [Unreleased]
 
-- **Search puts the right products first.** `portage find` ranked on price before anything else, so junk came above what you searched for. It now ranks on how well the name matches, and price watches and `compare` use the same check. The docs say up front that good results need a Brave or Exa key, and `find` says so when there is none. In `portage-cli`, not yet released.
+## [0.30.0] - 2026-12-28
+
+- **Release set:** `portage-cli` 0.23.0. Search puts the right products first, and nothing is built from Shopify's catalogue any more. Every other gem, the plugins and the skills are unchanged.
+
+- **Search puts the right products first.** `portage find` ranked on price before anything else, so junk came above what you searched for. It now ranks on how well the name matches, and price watches and `compare` use the same check. The docs say up front that good results need a Brave or Exa key, and `find` says so when there is none.
 - **The published store list no longer comes from Shopify's catalogue.** Shopify doesn't allow its catalogue to be harvested or republished. The list is now 41 well-known brands from Wikidata, and `portage index build` no longer sweeps the catalogue unless you ask it to. `find` still searches it live, and takes twice as many results.
 
 ## [0.29.0] - 2026-12-27
