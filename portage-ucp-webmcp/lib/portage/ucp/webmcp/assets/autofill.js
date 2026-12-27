@@ -71,10 +71,10 @@
   // why these are tried one pattern at a time rather than as one regex.
   var AMOUNT = "(\\d{1,3}(?:[.,\\u00a0\\u202f]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,3})?)";
   var ISO_CODE = "(?<![A-Za-z])([A-Z]{3})(?![A-Za-z])";
-  var SYMBOL_THEN_AMOUNT = new RegExp("\\p{Sc}\\s?" + AMOUNT, "u");
-  var AMOUNT_THEN_SYMBOL = new RegExp(AMOUNT + "\\s?\\p{Sc}", "u");
-  var CODE_THEN_AMOUNT = { pattern: ISO_CODE + "\\s?" + AMOUNT, code: 1, amount: 2 };
-  var AMOUNT_THEN_CODE = { pattern: AMOUNT + "\\s?" + ISO_CODE, code: 2, amount: 1 };
+  var SYMBOL_THEN_AMOUNT = new RegExp("\\p{Sc}\\s*" + AMOUNT, "u");
+  var AMOUNT_THEN_SYMBOL = new RegExp(AMOUNT + "\\s*\\p{Sc}", "u");
+  var CODE_THEN_AMOUNT = { pattern: ISO_CODE + "\\s*" + AMOUNT, code: 1, amount: 2 };
+  var AMOUNT_THEN_CODE = { pattern: AMOUNT + "\\s*" + ISO_CODE, code: 2, amount: 1 };
   // ISO 4217's three-decimal currencies, where "1.250" is one and a quarter.
   // The same list as portage-ucp's Support::Amounts. Not read from Intl:
   // browsers use CLDR's digits, which put IQD at none.
@@ -266,8 +266,11 @@
       if (!radio.name || radio.disabled) continue;
 
       var label = (radio.id && doc.querySelector("label[for='" + radio.id + "']")) || radio.closest("label");
-      var text = ((label && label.textContent) || "").replace(/\s+/g, " ").trim();
-      var price = ratePrice(text);
+      var content = (label && label.textContent) || "";
+      // Read the price first: \s also matches the no-break spaces that group
+      // thousands, so "1\u00a0950,00 €" would collapse to "950,00 €".
+      var price = ratePrice(content);
+      var text = content.replace(/\s+/g, " ").trim();
       if (price === null && !/\bfree\b/i.test(text)) continue;
       (groups[radio.name] = groups[radio.name] || []).push({ radio: radio, price: price, text: text });
     }

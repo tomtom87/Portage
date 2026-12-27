@@ -12,6 +12,8 @@ pre-1.0, so APIs may still shift between minor versions.
   "1.250 EUR" and "JPY 1,250" are still 1250. A comma in those seven
   currencies ("KWD 1,250") can mean either, so when the cheapest rate
   depends on which, autofill leaves the choice to the shopper.
+- Fixed: checkout autofill dropped the thousands from a price grouped with
+  a no-break space, so "1 950,00 €" was 950 and could beat a cheaper rate.
 - Fixed: WebMCP tool input schemas lost their typed parameters
   (`line_items` items with required `product_id`/`quantity`,
   `product_ids`/`discount_codes` item types, `limit`'s minimum) under

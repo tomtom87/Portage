@@ -176,6 +176,18 @@ RSpec.describe "assets/autofill.js against a checkout page" do
       end
     end
 
+    it "reads a no-break space between digits as a thousands separator" do
+      ["1\u00a0950,00 €", "1\u202f950,00 €", "EUR 1\u00a0950", "1\u00a0250,500 KWD"].each do |amount|
+        cheap = amount.include?("KWD") ? "KWD 1250" : "960,00 €"
+        expect(cheapest_of("Freight #{amount}", "Courier #{cheap}")).to eq(["Courier #{cheap}"])
+      end
+    end
+
+    it "still reads a price split from its currency by any run of whitespace" do
+      expect(cheapest_of("Express £\n   9.00", "Standard\n  £ \u00a0 4.00")).to eq(["Standard £ 4.00"])
+      expect(cheapest_of("Express THB\n   900", "Standard 400 \u00a0 THB")).to eq(["Standard 400 THB"])
+    end
+
     it "still treats a Free rate as the cheapest" do
       install([label("r1", "Standard £4.99"), radio("r1"), label("r2", "Free collection"), radio("r2")])
 
