@@ -106,6 +106,20 @@ RSpec.describe Portage::Cli::Compare do
     expect(report[:message]).not_to include("excluded (origin store)")
   end
 
+  it "takes offers straight from an offer source, and ranks one with no price last" do
+    stub_discover("https://origin.example" => origin_session(product: product))
+    offer = { store: "https://www.ebay.com", source: "s", checkout: false, title: "Wool Throw", currency: "USD" }
+    source = double("OfferSource", offers: [offer.merge(product_id: "none", amount: nil),
+                                            offer.merge(product_id: "origin", store: "https://origin.example"),
+                                            offer.merge(product_id: "dear", amount: 900),
+                                            offer.merge(product_id: "cheap", amount: 500)])
+
+    report = described_class.new(origin_url: "https://origin.example", origin_product_id: "orig1",
+                                 find_options: { backends: [], cache: cache, offer_sources: [source] }).call
+
+    expect(report[:offers].map { |o| o[:product_id] }).to eq(%w[cheap dear none])
+  end
+
   it "ranks a confirmed barcode match above a likely sku match above an unconfirmed match, regardless of price" do
     origin = product(id: "orig1", sku: "WT-100", barcode: "012345678905")
     confirmed = product(id: "p-confirmed", price: 3000, barcode: "012345678905")
