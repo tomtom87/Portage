@@ -38,12 +38,12 @@ RSpec.describe Portage::Cli::ReconcileNotifier do
     expect(output).to include("chk_1: complete").and include("42.00 USD")
   end
 
-  it "includes resolution and order in the terminal line when present" do
+  it "includes resolution, order and note in the terminal line when present" do
     output = capture_stdout do
-      notifier(["terminal"]).call(payload.merge(resolution: "expired", order_id: "ord_1"))
+      notifier(["terminal"]).call(payload.merge(resolution: "expired", order_id: "ord_1", note: "a note"))
     end
 
-    expect(output).to include("resolution: expired").and include("order: ord_1")
+    expect(output).to include("resolution: expired").and include("order: ord_1").and include("a note")
   end
 
   it "fires every configured channel, and returns the webhook's own error" do

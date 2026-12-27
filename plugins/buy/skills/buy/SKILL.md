@@ -182,7 +182,7 @@ If the user only wants to know a price, where to get something, whether it's in 
 - `buy ... --yes` with no approved quote no longer buys under `any` or `person`: it dry-runs and returns `needs_approval` with a `quote_id`. Don't pass `--yes` to skip the approval; it won't.
 
 **Step 6: branch on `outcome`.**
-- Only `purchased` means bought.
+- Only `purchased` means bought. Show its `warnings`: the store's final total can come out above the one they approved.
 - Every hand-off outcome carries a `checkout_url` for the user. `decisions` explains which gate held it: each gate's `reason` is a string naming the cause, or null when that gate passed.
 - The full table, including the pick and approve outcomes and their exit codes, is in [outcomes.md](outcomes.md#pick-and-approve).
 

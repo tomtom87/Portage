@@ -720,7 +720,8 @@ module Portage
       when :status then emit_ndjson({ event: "handoff_status", status: result.checkout_status })
       when :settled
         emit_ndjson({ event: "handoff_settled", result: result.status, resolution: result.resolution,
-                      order_id: result.order_id, amount: result.amount, currency: result.currency }.compact)
+                      order_id: result.order_id, amount: result.amount, currency: result.currency,
+                      note: result.note }.compact)
       end
     end
 
@@ -1372,6 +1373,7 @@ module Portage
       parts << "resolution: #{result.resolution}" if result.resolution
       parts << "order: #{result.order_id}" if result.order_id
       parts << Money.format_amount(result.amount, result.currency) if result.amount
+      parts << result.note if result.note
       parts.join(" — ")
     end
 

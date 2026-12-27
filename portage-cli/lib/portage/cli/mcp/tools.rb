@@ -437,7 +437,8 @@ module Portage
                          "low_confidence or check_held rather than overspend; show those to the shopper " \
                          "and never retry blindly. Charges the shopper's enrolled payment method at most the " \
                          "quoted total and uses up the quote; it cannot be undone from here. Only outcome purchased " \
-                         "means bought: after any error check list_orders before retrying. Hand-off " \
+                         "means bought (show its warnings: the final total may be above the approved one); after any " \
+                         "error check list_orders before retrying. Hand-off " \
                          "outcomes carry a checkout_url for the shopper to pay. #{UNTRUSTED}",
             properties: { quote_id: QUOTE_ID.merge(description: "Approved quote id (qt_...).") },
             required: %w[quote_id],

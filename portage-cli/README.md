@@ -986,13 +986,14 @@ with the same value, as `[outcome]`.
 
 | `outcome` | Meaning | `checkout_url`? |
 | --- | --- | --- |
-| `purchased` | Completed. | no |
+| `purchased` | Completed. A warning says so if the store's final total is above the approved one, in another currency, or missing. | no |
 | `needs_confirmation` | Checkout ready; rerun with `--yes`. | no |
 | `dry_run` | Checkout created, `--dry-run` stopped it. `checkout_mismatch: true` when a real run would stop on a mismatch. | no |
 | `requires_escalation` | The store wants the shopper to finish. | yes |
 | `checkout_mismatch` | Checkout differs from the request (item, quantity, unit price, currency, or a priced line nobody asked for); stopped before payment. | yes |
 | `no_payment_token` | No `--payment-token` and no default payment method. | yes |
 | `policy_blocked` | Your spend policy denied it; `decisions.policy.reason` says why. | yes |
+| `total_unknown` | The store gave no total, so nothing was paid (with a spend cap set, that's `policy_blocked`). | yes |
 | `low_confidence` | The confidence gate held it (before a `--yes` completion, or before a WebMCP hand-off to checkout, preset or not). | yes |
 | `check_held` | One of your own `checks` held it; `decisions.checks` says which and why. See "Your own checks" above. | yes |
 | `permission_denied` | The store doesn't let this agent complete checkout. | yes |

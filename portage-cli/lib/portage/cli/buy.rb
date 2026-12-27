@@ -13,6 +13,7 @@ require_relative "confidence_state"
 require_relative "checks"
 require_relative "checkout_handoff"
 require_relative "money"
+require_relative "final_total"
 require_relative "notifier"
 require_relative "handoff_only"
 require_relative "handoff_host"
@@ -870,6 +871,7 @@ module Portage
                                            fulfillment: requested_fulfillment(fulfillment_adapter),
                                            context: buyer_context, meta: agent_meta)
         checkout = select_cheapest_shipping(session, checkout) if fulfillment_adapter
+        checkout = readable_checkout(checkout)
 
         warnings = reconcile_checkout(product, checkout)
         finish_checkout(session, source, products, checkout, warnings, force_handoff: force_handoff)
@@ -1205,7 +1207,8 @@ module Portage
         return held if held
 
         completed = recording_transaction(source, checkout) do
-          session.complete_checkout(checkout_id: checkout["id"], payment_token: @payment_token, meta: agent_meta)
+          readable_checkout(session.complete_checkout(checkout_id: checkout["id"], payment_token: @payment_token,
+                                                      meta: agent_meta))
         end
         # `complete_checkout` can hand back `requires_escalation` too (e.g.
         # Shopify's cartSubmitForCompletion result carrying `errors`) — this
@@ -1215,9 +1218,20 @@ module Portage
         return escalation_report(source, products, completed, warnings) if decide_escalation(completed, [])[:escalate]
 
         checkout_report(source, products, completed, outcome: "purchased", message: "Purchased.",
-                                                     warnings: warnings + Array(@unrecorded_warning))
+                                                     warnings: warnings + Array(@unrecorded_warning) +
+                                                               Array(final_total_warning(checkout, completed)))
       rescue Portage::Ucp::Client::PaymentPermissionError => e
         permission_denied_report(source, products, checkout, warnings, e)
+      end
+
+      # The approved total is the quote's, or on a run without one the total
+      # of the checkout that was sent for payment. Only a warning, and only
+      # when it cost more or can't be compared: the money has already moved,
+      # so the outcome stays `purchased`.
+      def final_total_warning(checkout, completed)
+        FinalTotal.difference(completed, expected: @quote_total || checkout_total(checkout),
+                                         currency: @quote_currency || checkout["currency"],
+                                         label: "approved total", allowed: ..0)
       end
 
       # PolicyGuard's rolling cap and velocity limit count the completed
@@ -1271,6 +1285,7 @@ module Portage
       def held_report(source, products, checkout, warnings)
         policy = decide_policy(checkout)
         return policy_blocked_report(source, products, checkout, warnings, policy) unless policy[:allowed]
+        return total_unknown_report(source, products, checkout, warnings) unless FinalTotal.total(checkout)
 
         confidence = decide_confidence(checkout, warnings)
         unless confidence.nil? || confidence[:proceed]
@@ -1385,6 +1400,16 @@ module Portage
                        outcome: "policy_blocked",
                        message: "Blocked by your spend policy (#{verdict[:reason]}) — not completed. Review it " \
                                 "with `portage policy show`, or visit the link to finish this checkout yourself.")
+      end
+
+      # Never pay an amount nobody has seen. A quote run already refused this
+      # as `quote_changed` and a spend cap as `policy_blocked`, so it only
+      # catches a run with neither (`require_approval: off` and no cap).
+      def total_unknown_report(source, products, checkout, warnings)
+        handoff_report(source, products, checkout, warnings,
+                       outcome: "total_unknown",
+                       message: "The store gave no total for this checkout — not completed. Visit the link to " \
+                                "see the price and finish it yourself.")
       end
 
       def low_confidence_message(verdict)
@@ -1699,6 +1724,27 @@ module Portage
                      checkout_status: checkout["status"], currency: checkout["currency"],
                      totals: checkout["totals"], items: checkout_items(checkout), handoff: handoff,
                      warnings: warnings, decisions: @decisions.dup, **extra)
+      end
+
+      # A store's checkout with every part in the shape the rest of this
+      # class reads. A malformed one must never raise: after payment that
+      # would hide a purchase from the person who made it. A line that can't
+      # be read is kept, empty, so it still counts as one nobody asked for.
+      def readable_checkout(checkout)
+        return {} unless checkout.is_a?(Hash)
+
+        lists = checkout.slice("totals", "links", "messages").transform_values { |list| [list].flatten.grep(Hash) }
+        lists["line_items"] = readable_lines(checkout["line_items"]) if checkout["line_items"]
+        lists["currency"] = nil unless checkout["currency"].is_a?(String)
+        lists["order"] = nil unless checkout["order"].is_a?(Hash)
+        checkout.merge(lists)
+      end
+
+      def readable_lines(lines)
+        [lines].flatten.map do |line|
+          line = {} unless line.is_a?(Hash)
+          line.merge("item" => line["item"].is_a?(Hash) ? line["item"] : {})
+        end
       end
 
       def checkout_items(checkout)

@@ -19,10 +19,14 @@ RSpec.describe Portage::Cli::Buy do
   # Holds exactly the requested line, so #reconcile_checkout finds no
   # mismatch — any mismatch now stops a real purchase.
   let(:incomplete_checkout) do
-    { "id" => "chk_1", "status" => "ready_for_complete", "links" => [], "totals" => [],
+    { "id" => "chk_1", "status" => "ready_for_complete", "links" => [], "currency" => "USD",
+      "totals" => [{ "type" => "total", "amount" => 2400 }],
       "line_items" => [{ "item" => { "id" => "p1" }, "quantity" => 1 }] }
   end
-  let(:completed_checkout) { { "id" => "chk_1", "status" => "completed", "links" => [], "totals" => [] } }
+  let(:completed_checkout) do
+    { "id" => "chk_1", "status" => "completed", "links" => [], "currency" => "USD",
+      "totals" => [{ "type" => "total", "amount" => 2400 }] }
+  end
 
   def fake_session(advertises_checkout:, checkout: nil, completed: nil)
     instance_double(
@@ -703,7 +707,7 @@ RSpec.describe Portage::Cli::Buy do
       incomplete_checkout.merge("currency" => "USD", "totals" => [{ "type" => "total", "amount" => 5000 }])
     end
 
-    def buy(checkout:, completed: completed_checkout, **options)
+    def buy(checkout:, completed: completed_checkout.merge(checkout.slice("currency", "totals")), **options)
       session = fake_session(advertises_checkout: true, checkout: checkout, completed: completed)
       allow(Portage::Ucp::Client).to receive(:discover).and_return(session)
       report = described_class.new(url: "shop.example", query: "cold", yes: true, payment_token: "tok_1",
@@ -993,6 +997,85 @@ RSpec.describe Portage::Cli::Buy do
     # PolicyGuard's rolling cap and velocity limit count the transaction
     # log, which only the own-store Dispatcher used to write. A remote
     # native-UCP purchase now lands there too, so those limits see it.
+    describe "the total the store reports once the order completes (issue #204)" do
+      def completed(amount, currency: "USD")
+        completed_checkout.merge("currency" => currency, "totals" => [{ "type" => "total", "amount" => amount }])
+      end
+
+      it "warns with both amounts when it's higher than the approved one, and still reports the purchase" do
+        report, = buy(checkout: priced_checkout, completed: completed(5250))
+
+        expect(report[:outcome]).to eq("purchased")
+        expect(report[:warnings]).to contain_exactly(
+          "The store's final total is 52.50 USD, 2.50 USD more; the approved total was 50.00 USD."
+        )
+      end
+
+      it "says nothing when it's the same or lower" do
+        same, = buy(checkout: priced_checkout, completed: completed(5000))
+        lower, = buy(checkout: priced_checkout.merge("id" => "chk_2"), completed: completed(4900))
+
+        expect([same, lower]).to all(include(outcome: "purchased", warnings: []))
+      end
+
+      it "compares with the quote's total on a --quote run, not the checkout's lower one" do
+        quote = { quote_total: 5200, quote_currency: "USD" }
+        within, = buy(checkout: priced_checkout, completed: completed(5100), **quote)
+        over, = buy(checkout: priced_checkout.merge("id" => "chk_2"), completed: completed(5300), **quote)
+
+        expect(within[:warnings]).to be_empty
+        expect(over[:warnings]).to contain_exactly(a_string_including("53.00 USD", "approved total was 52.00 USD"))
+      end
+
+      it "warns when the currency differs, or the total is missing or unreadable" do
+        euros, = buy(checkout: priced_checkout, completed: completed(5000, currency: "EUR"))
+        missing, = buy(checkout: priced_checkout.merge("id" => "chk_2"),
+                       completed: completed(5000).merge("totals" => []))
+        garbled, = buy(checkout: priced_checkout.merge("id" => "chk_3"), completed: completed("5000"))
+
+        expect([euros, missing, garbled].map { |report| report[:outcome] }).to all(eq("purchased"))
+        expect(euros[:warnings]).to contain_exactly(a_string_including("50.00 EUR", "50.00 USD"))
+        expect([missing, garbled].map { |report| report[:warnings] })
+          .to all(contain_exactly("The store didn't report a final total; the approved total was 50.00 USD."))
+      end
+    end
+
+    it "reports a purchase even when the store's reply to the payment is malformed" do
+      [nil, [],
+       { "line_items" => "x", "totals" => 5, "currency" => {}, "status" => "completed" }].each_with_index do |reply, i|
+        report, = buy(checkout: priced_checkout.merge("id" => "chk_m#{i}"), completed: reply)
+
+        expect(report).to include(outcome: "purchased", warnings: [/didn't report a final total/])
+      end
+    end
+
+    describe "a checkout with no total (issue #204)" do
+      let(:unpriced) { priced_checkout.merge("totals" => [], "continue_url" => "https://shop.example/c/1") }
+
+      it "stops before paying and hands off, with no quote and no spend cap" do
+        report, session = buy(checkout: unpriced)
+
+        expect(report).to include(outcome: "total_unknown", checkout_url: "https://shop.example/c/1")
+        expect(report[:handoff]).to include(url: "https://shop.example/c/1")
+        expect(session).not_to have_received(:complete_checkout)
+      end
+
+      it "still stops as policy_blocked when a spend cap is set" do
+        policy("per_transaction_cap" => { "amount" => 9000, "currency" => "USD" })
+        report, session = buy(checkout: unpriced)
+
+        expect(report[:outcome]).to eq("policy_blocked")
+        expect(session).not_to have_received(:complete_checkout)
+      end
+
+      it "pays a checkout whose total is zero" do
+        free = [{ "type" => "total", "amount" => 0 }]
+        report, = buy(checkout: priced_checkout.merge("totals" => free))
+
+        expect(report).to include(outcome: "purchased", warnings: [])
+      end
+    end
+
     describe "remote purchases in the transaction log" do
       # spec_helper points every default-built TransactionLog at the same
       # per-example file, so this reads what Buy wrote.
