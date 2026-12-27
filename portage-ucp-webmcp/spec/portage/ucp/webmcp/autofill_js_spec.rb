@@ -142,6 +142,40 @@ RSpec.describe "assets/autofill.js against a checkout page" do
       expect(cheapest_of("Express ฿1,950.00", "Standard ฿100.00")).to eq(["Standard ฿100.00"])
     end
 
+    %w[BHD IQD JOD KWD LYD OMR TND].each do |code|
+      it "reads three digits after a dot as decimals in #{code}, code first or last" do
+        expect(cheapest_of("Express #{code} 2", "Standard #{code} 1.250")).to eq(["Standard #{code} 1.250"])
+        expect(cheapest_of("Express 2 #{code}", "Standard 1.250 #{code}")).to eq(["Standard 1.250 #{code}"])
+      end
+    end
+
+    it "reads a three-decimal amount under one, and one over a thousand, at full value" do
+      expect(cheapest_of("Express KWD 1", "Standard KWD 0.500")).to eq(["Standard KWD 0.500"])
+      expect(cheapest_of("Express KWD 1", "Standard 0,500 KWD")).to eq(["Standard 0,500 KWD"])
+      ["KWD 1,250.500", "1.250,500 KWD", "1250.500 KWD"].each do |freight|
+        expect(cheapest_of("Freight #{freight}", "Courier KWD 1251")).to eq(["Freight #{freight}"])
+        expect(cheapest_of("Freight #{freight}", "Courier KWD 1250")).to eq(["Courier KWD 1250"])
+      end
+    end
+
+    it "picks nothing when a three-decimal currency's comma could be either separator and that decides it" do
+      expect(cheapest_of("Express KWD 2", "Standard KWD 1,250")).to eq([])
+      expect(snapshot.flat_map { |el| el["events"] }).to be_empty
+    end
+
+    it "still picks when both readings of the comma agree on the cheapest" do
+      expect(cheapest_of("Express TND 12,000", "Standard TND 7,000")).to eq(["Standard TND 7,000"])
+      expect(cheapest_of("Express KWD 1,250", "Free collection")).to eq(["Free collection"])
+    end
+
+    it "still reads three digits after a separator as thousands in every other currency" do
+      ["1.250 EUR", "1.250 €", "EUR 1,250", "JPY 1,250", "JPY 1.250", "¥1,250", "KRW 1,250"].each do |amount|
+        unit = amount[/[A-Z]{3}|[€¥]/]
+        cheap = unit.length == 3 ? "#{unit} 900" : "#{unit}900"
+        expect(cheapest_of("Express #{amount}", "Standard #{cheap}")).to eq(["Standard #{cheap}"])
+      end
+    end
+
     it "still treats a Free rate as the cheapest" do
       install([label("r1", "Standard £4.99"), radio("r1"), label("r2", "Free collection"), radio("r2")])
 

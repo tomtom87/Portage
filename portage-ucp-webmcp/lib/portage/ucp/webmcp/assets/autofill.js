@@ -69,12 +69,16 @@
   // shopper's geo-IP until an address is filled (design-log §50 saw THB on a
   // UK store), so no fixed list of currencies is enough. See ratePrice for
   // why these are tried one pattern at a time rather than as one regex.
-  var AMOUNT = "(\\d{1,3}(?:[.,\\u00a0\\u202f]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)";
+  var AMOUNT = "(\\d{1,3}(?:[.,\\u00a0\\u202f]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,3})?)";
   var ISO_CODE = "(?<![A-Za-z])([A-Z]{3})(?![A-Za-z])";
   var SYMBOL_THEN_AMOUNT = new RegExp("\\p{Sc}\\s?" + AMOUNT, "u");
   var AMOUNT_THEN_SYMBOL = new RegExp(AMOUNT + "\\s?\\p{Sc}", "u");
   var CODE_THEN_AMOUNT = { pattern: ISO_CODE + "\\s?" + AMOUNT, code: 1, amount: 2 };
   var AMOUNT_THEN_CODE = { pattern: AMOUNT + "\\s?" + ISO_CODE, code: 2, amount: 1 };
+  // ISO 4217's three-decimal currencies, where "1.250" is one and a quarter.
+  // The same list as portage-ucp's Support::Amounts. Not read from Intl:
+  // browsers use CLDR's digits, which put IQD at none.
+  var THREE_DECIMALS = /^(BHD|IQD|JOD|KWD|LYD|OMR|TND)$/;
 
   function isChallengePage() {
     var found = CHALLENGE_SELECTORS.some(function (selector) {
@@ -195,7 +199,7 @@
     var re = new RegExp(pass.pattern, "gu");
     var m;
     while ((m = re.exec(text)) !== null) {
-      if (isIsoCode(m[pass.code])) return m[pass.amount];
+      if (isIsoCode(m[pass.code])) return { raw: m[pass.amount], code: m[pass.code] };
       re.lastIndex = m.index + 1;
     }
     return null;
@@ -205,21 +209,43 @@
   // next to a price isn't taken for it: in "Royal Mail Tracked 48 £3.50" a
   // single leftmost-match regex read "48 £" (48); in "DPD 24 hours £6.00" it
   // read "DPD 24" (24). A symbol before the amount is the usual shape, so
-  // it goes first; ISO codes only count once validated.
+  // it goes first; ISO codes only count once validated. Returns
+  // `{ raw, code }` (no code when a symbol matched) for parseAmount, or null.
   function ratePrice(text) {
     var m = text.match(SYMBOL_THEN_AMOUNT) || text.match(AMOUNT_THEN_SYMBOL);
-    var raw = m ? m[1] : firstIsoMatch(text, CODE_THEN_AMOUNT) || firstIsoMatch(text, AMOUNT_THEN_CODE);
-    return raw === null ? null : parseAmount(raw);
+    if (m) return { raw: m[1] };
+    return firstIsoMatch(text, CODE_THEN_AMOUNT) || firstIsoMatch(text, AMOUNT_THEN_CODE);
   }
 
-  // "1,950.00" / "1.950,00" / "1 950" -> 1950; "12,50" -> 12.5. A trailing
-  // separator with one or two digits after it is the decimal point; every
-  // other separator groups thousands.
-  function parseAmount(raw) {
-    var digits = raw.replace(/[\u00a0\u202f]/g, "");
-    var decimal = digits.match(/[.,](\d{1,2})$/);
-    var whole = decimal ? digits.slice(0, -decimal[0].length) : digits;
-    return parseFloat(whole.replace(/[.,]/g, "") + (decimal ? "." + decimal[1] : ""));
+  // "1,950.00" / "1.950,00" / "1 950" -> 1950; "12,50" -> 12.5; "1.250" ->
+  // 1250, but 1.25 in a three-decimal currency.
+  function parseAmount(price, commaIsDecimal) {
+    var digits = price.raw.replace(/[\u00a0\u202f]/g, "");
+    var last = digits.match(/^(.*)([.,])(\d+)$/);
+    if (!last) return parseFloat(digits);
+
+    var decimal = isDecimalPoint(last[1], last[2], last[3], price.code, commaIsDecimal);
+    return parseFloat(last[1].replace(/[.,]/g, "") + (decimal ? "." : "") + last[3]);
+  }
+
+  // Whether an amount's last separator is its decimal point. One or two
+  // digits after it settle that. Three could also be a thousands group, so
+  // the digits before it decide where they can: another separator there means
+  // decimal if it's the other one ("1,250.500") and thousands if it's the
+  // same one ("1.250.500"); a zero or more than three digits can't start a
+  // group. What's left ("1.250", "1,250") is thousands, except in a
+  // three-decimal currency: there a dot is the decimal point, and a comma is
+  // either one, so the caller says which to assume.
+  function isDecimalPoint(whole, separator, fraction, code, commaIsDecimal) {
+    if (fraction.length < 3) return true;
+    if (/[.,]/.test(whole)) return whole.indexOf(separator) === -1;
+    if (whole.length > 3 || whole.charAt(0) === "0") return true;
+    return THREE_DECIMALS.test(code) && (separator === "." || commaIsDecimal);
+  }
+
+  function cheapestOption(options, commaIsDecimal) {
+    function amount(option) { return option.price ? parseAmount(option.price, commaIsDecimal) : 0; }
+    return options.reduce(function (a, b) { return amount(b) < amount(a) ? b : a; });
   }
 
   // Best-effort: groups same-named radio buttons whose visible label text
@@ -229,7 +255,9 @@
   // groups to read. Only a single-rate Shopify checkout has been seen live
   // (design-log §50/§51): it renders no radio at all, so there's nothing to
   // pick. Multi-rate markup is still unverified; a group whose markup
-  // doesn't match this heuristic is simply left alone.
+  // doesn't match this heuristic is simply left alone. So is one whose
+  // cheapest option depends on how an ambiguous comma is read ("KWD 1,250"
+  // against "KWD 2"): the shopper chooses, rather than this guessing.
   function selectCheapestRate() {
     var groups = {};
     var radios = doc.querySelectorAll("input[type='radio']");
@@ -241,7 +269,6 @@
       var text = ((label && label.textContent) || "").replace(/\s+/g, " ").trim();
       var price = ratePrice(text);
       if (price === null && !/\bfree\b/i.test(text)) continue;
-      if (price === null) price = 0;
       (groups[radio.name] = groups[radio.name] || []).push({ radio: radio, price: price, text: text });
     }
 
@@ -250,7 +277,9 @@
       var options = groups[name];
       if (options.length < 2) return;
 
-      var cheapest = options.reduce(function (a, b) { return b.price < a.price ? b : a; });
+      var cheapest = cheapestOption(options, true);
+      if (cheapest !== cheapestOption(options, false)) return;
+
       if (!cheapest.radio.checked) {
         cheapest.radio.checked = true;
         cheapest.radio.dispatchEvent(new Event("input", { bubbles: true }));

@@ -6,6 +6,12 @@ pre-1.0, so APIs may still shift between minor versions.
 
 ## [Unreleased]
 
+- Fixed: checkout autofill read a price in a three-decimal currency (BHD,
+  IQD, JOD, KWD, LYD, OMR, TND) as thousands, so "KWD 1.250" was 1250 and
+  it could pick a dearer shipping rate at "KWD 2". It now reads 1.250.
+  "1.250 EUR" and "JPY 1,250" are still 1250. A comma in those seven
+  currencies ("KWD 1,250") can mean either, so when the cheapest rate
+  depends on which, autofill leaves the choice to the shopper.
 - Fixed: WebMCP tool input schemas lost their typed parameters
   (`line_items` items with required `product_id`/`quantity`,
   `product_ids`/`discount_codes` item types, `limit`'s minimum) under
