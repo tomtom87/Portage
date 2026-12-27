@@ -12,6 +12,16 @@ The CLI is the only engine. Every tool runs `portage <subcommand> --json` (an ar
   - `gem install portage-cli` (any Ruby 3.2 or newer; `gem update portage-cli` to upgrade).
 - Node 24 or newer to build or develop the plugin.
 
+Some features need a newer `portage-cli` than 0.12.0:
+
+| Feature | `portage-cli` |
+|---|---|
+| `portage_ask` | 0.17.0 |
+| Your own `checks` in `~/.portage/config.json` (`check_held`) | 0.18.0 |
+| Reports on the store (`store_signals`), the final total warning on a purchase, `total_unknown` and `untrusted_connection` | 0.20.0 |
+
+With an older CLI the other tools work as before; those reports are just missing. Two optional keys add to the store report: `TRUSTPILOT_API_KEY` (ratings) and `GOOGLE_SAFE_BROWSING_API_KEY` (Google's list of dangerous sites, non-commercial use only). Set them yourself with `portage setup` or in `~/.portage/.env`. See [store signals](https://portage.readthedocs.io/en/latest/api/cli-json/#store-signals) and [checks](https://portage.readthedocs.io/en/latest/api/cli-json/#checks) for what each one sends.
+
 Run `portage setup` yourself in a terminal first (shipping address, search keys, payment method, spending caps). The agent can read `portage_doctor` to see what is missing, but it can't set any of that up.
 
 ## Install
@@ -39,7 +49,7 @@ Set these under the plugin's config in OpenClaw:
 | Key | Default | What it does |
 |---|---|---|
 | `portageBin` | `portage` | Path or name of the `portage` executable. It must be `portage` itself, or a path ending in `/portage`: the plugin refuses to start anything else. |
-| `timeoutSeconds` | `120` | Per-call timeout. Index builds and `--wait` hand-offs get a longer fixed ceiling of their own. |
+| `timeoutSeconds` | `120` | Per-call timeout. Index builds and `--wait` hand-offs get a longer fixed ceiling of their own. Raise it if you run several slow `checks` (each may take 30 seconds). |
 
 ## Tools
 
@@ -50,7 +60,7 @@ On by default:
 | `portage_doctor` | Reports what is set up and what is missing. |
 | `portage_find` | Searches stores for a product; returns offers and a `search_id`. |
 | `portage_find_store` | Searches one named store's live catalogue. |
-| `portage_check` | Says whether Portage can buy from a store (`automated`, `browse_only`, `webmcp`, `handoff`, `unsupported`). |
+| `portage_check` | Says whether Portage can buy from a store (`automated`, `browse_only`, `webmcp`, `handoff`, `unsupported`), and what is known about the store itself (`store_signals`). |
 | `portage_ask` | Puts a question to a store that offers UCP ask (pricing tiers, lead times, minimum orders). Answers only, never acts. |
 | `portage_compare` | Compares a product across stores. |
 | `portage_index_search`, `portage_index_show`, `portage_index_sources` | Read the local store and product index. |
@@ -65,7 +75,7 @@ Optional (you enable them):
 | Tool | Does |
 |---|---|
 | `portage_pick` | Lets you choose the store; opens a product page in your browser on request. |
-| `portage_dry_run` | Prices a purchase and saves a quote (`qt_...`). Charges nothing. |
+| `portage_dry_run` | Prices a purchase, reports on the store and saves a quote (`qt_...`). Charges nothing. |
 | `portage_approve` | Shows a quote for approval, or records your yes (`relayed_yes: true`). |
 | `portage_buy_quote` | Buys one approved quote. The only tool that can spend money. |
 | `portage_handoff` | Builds the cart and gives you the checkout to pay yourself. |
@@ -89,7 +99,7 @@ A non-zero exit from the CLI is not an error on its own: outcomes such as `needs
 The plugin ships three skills in `skills/`:
 
 - `buy` and `shop-research`: copies of the Portage skills in `plugins/buy/skills/`, made at build time. They remain the source of truth for the flow and the judgement calls. The copy of `buy` swaps its "No CLI available" section for one that names the `portage_*` tools.
-- `portage-openclaw`: written for this plugin. Maps each CLI step to its tool and restates the approval rules.
+- `portage-openclaw`: written for this plugin. Maps each CLI step to its tool, restates the approval rules, and says which store notes, warnings and outcomes to pass on.
 
 `npm run build` copies the first two (they are gitignored here) and `npm pack` includes all three.
 

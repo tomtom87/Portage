@@ -38,6 +38,13 @@ const offer = Type.Object(
   { additionalProperties: true },
 );
 
+/** `store_signals` on `check` and priced dry runs (portage-cli 0.20.0 and newer). Advice about the store, never a verdict. */
+const storeSignals = () =>
+  Type.Object(
+    { notes: Type.Optional(Type.Array(Type.String(), { description: "Tell the user every line. Empty never means the store is safe." })) },
+    { additionalProperties: true },
+  );
+
 /** `find` and `find --store`: offers (each with an `offer_ref`) and the `search_id` for pick. */
 export const findOutput = loose({
   ...common,
@@ -58,6 +65,7 @@ export const checkOutput = loose({
   adapter: obj(),
   webmcp: obj(),
   live_probe: obj(),
+  store_signals: storeSignals(),
   index_hint: str("A `portage index add` command, only for a Shopify or native UCP store."),
 });
 
@@ -149,6 +157,8 @@ const outcomeProps = {
   needs_approval: bool(),
   quote_changed: bool(),
   checkout_mismatch: bool(),
+  check_held: bool(),
+  store_signals: storeSignals(),
   checkout: bool(),
   browse: bool(),
   checkout_url: str("Give this to the user."),

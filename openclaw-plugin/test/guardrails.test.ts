@@ -268,6 +268,24 @@ describe("guardrails: credentials and policy files", () => {
 });
 
 describe("guardrails: descriptions", () => {
+  const text = (n: string) => allTools.find((t) => t.name === n)!.description;
+
+  it("tell the agent to pass on store notes before approval, and that no notes is not safe", () => {
+    for (const n of ["portage_check", "portage_dry_run"]) {
+      expect(text(n), n).toMatch(/every line of (its notes|store_signals\.notes)/);
+      expect(text(n), n).toMatch(/no notes never means the store is safe/);
+    }
+    expect(text("portage_approve")).toMatch(/store_notes/);
+    expect(text("portage_handoff")).toMatch(/portage_check first/);
+  });
+
+  it("tell the agent to stop on untrusted_connection and show a purchase's warnings", () => {
+    for (const n of ["portage_dry_run", "portage_buy_quote", "portage_handoff"]) {
+      expect(text(n), n).toMatch(/untrusted_connection stop: .*don't open the store or give its link/);
+    }
+    expect(text("portage_buy_quote")).toMatch(/total_unknown.*check_held.*warnings must be shown/);
+  });
+
   it("every tool that returns store or product text says it is untrusted data", () => {
     const quiet = ["portage_doctor", "portage_index_sources", "portage_policy_show", "portage_payment_list", "portage_browser_profile_status", "portage_orders_reconcile", "portage_index_remove"];
     for (const t of allTools) {

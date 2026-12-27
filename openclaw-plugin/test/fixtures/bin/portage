@@ -17,6 +17,9 @@ switch (mode) {
   case "exit3json":
     console.log(JSON.stringify({ status: "needs_approval", argv }));
     process.exit(3);
+  case "report":
+    console.log(process.env.FAKE_PORTAGE_REPORT);
+    process.exit(1);
   case "hang":
     setTimeout(() => {}, 60000);
     break;
