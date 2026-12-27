@@ -4507,3 +4507,32 @@ Not done: `orders reconcile` doesn't pick up a pending payment later, because it
 only follows records the shopper settles. `Dispatcher` in `portage-ucp` still
 logs any answer from an adapter as `complete`, so a refused payment on your own
 store through an adapter counts against the caps.
+
+## 76. A default `lookup_catalog` (2026-12-27)
+
+Only Shopify overrode `Adapter#lookup_catalog`. Six other adapters and
+`ReferenceAdapter` advertised `dev.ucp.shopping.catalog`, listed the tool, and
+failed every call to it. Advertisement is per capability, not per action, so
+one overridden method lists all three catalog tools.
+
+The fix is one default in the base class that calls `get_product` per id, not
+six overrides. `Capability#advertised_for?` asks who owns the method, so the
+default doesn't make a bare adapter advertise catalog.
+
+It costs one upstream request per id, so it takes at most 20 distinct ids. UCP
+asks for at least 10 and requires a rejection, not a truncation, above the
+limit. The MCP gem hides the message of any exception a tool raises, so
+`Mcp::Server` turns `RequestTooLargeError` into `-32602` itself. The limit
+doesn't apply to Shopify's batch read.
+
+Policies on a `ProductDetail` are carried onto the batch result with
+`applies_to` re-rooted at that product. Left as they were, an unscoped policy
+would claim every product in the response.
+
+Known gaps against UCP's lookup rules, not closed here. Variants carry no
+`inputs` correlation. A variant id resolves only where the adapter's
+`get_product` accepts one.
+
+The default omits only what `get_product` answers with `nil`, so an adapter
+that raises on an unknown id fails the whole batch. Wix's did, on a 404; it now
+returns `nil` like the others.

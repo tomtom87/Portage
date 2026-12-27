@@ -42,6 +42,31 @@ RSpec.describe Portage::Ucp::Mcp::Server do
     expect(result[:content].first[:text]).to include("prod_1")
   end
 
+  describe "lookup_catalog on an adapter with no batch read of its own" do
+    let(:adapter) { Portage::Ucp::ReferenceAdapter.new }
+
+    def lookup(ids)
+      server.handle({ jsonrpc: "2.0", id: 7, method: "tools/call",
+                      params: { name: "lookup_catalog", arguments: { product_ids: ids } } })
+    end
+
+    it "returns the known products in request order" do
+      adapter.seed_product(ProductFactory.build(id: "prod_2", title: "Grinder", price_minor: 4999))
+
+      result = lookup(%w[prod_2 nope prod_1])[:result]
+
+      expect(result[:isError]).to be_falsey
+      expect(result[:structuredContent]["products"].map { |p| p["id"] }).to eq(%w[prod_2 prod_1])
+    end
+
+    it "answers an oversized batch with Invalid params naming the limit" do
+      error = lookup((1..21).map(&:to_s))[:error]
+
+      expect(error[:code]).to eq(-32_602)
+      expect(error[:message]).to include("at most 20 product ids")
+    end
+  end
+
   it "negotiates the MCP 2025-11-25 initialize handshake (newest legacy version)" do
     response = server.handle({
                                jsonrpc: "2.0", id: 4, method: "initialize",

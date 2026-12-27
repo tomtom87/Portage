@@ -51,6 +51,20 @@ RSpec.describe Portage::Ucp::Wix::Adapter do
 
       expect(adapter.get_product(product_id: "nonexistent")).to be_nil
     end
+
+    it "returns nil on a 404, so one unknown id doesn't fail a lookup_catalog batch" do
+      stub_request(:get, "https://www.wixapis.com/stores/v1/products/gone")
+        .to_return(status: 404, body: { message: "not found" }.to_json)
+
+      expect(adapter.lookup_catalog(product_ids: %w[gone]).products).to eq([])
+    end
+
+    it "raises on any other error" do
+      stub_request(:get, "https://www.wixapis.com/stores/v1/products/p1")
+        .to_return(status: 403, body: { message: "forbidden" }.to_json)
+
+      expect { adapter.get_product(product_id: "p1") }.to raise_error(Portage::Ucp::Wix::ApiError)
+    end
   end
 
   describe "#get_cart" do

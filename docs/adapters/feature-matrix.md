@@ -12,7 +12,7 @@ caveat noted in a footnote below. Derived 2026-09-24.
 |---|---|---|---|---|---|---|---|
 | Catalog search | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Product detail | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Catalog lookup (batch by id) | ✅ | — | — | — | — | — | — |
+| Catalog lookup (batch by id) | ✅ | ✅[^lookup] | ✅[^lookup] | ✅[^lookup] | ✅[^lookup] | ✅[^lookup] | ✅[^lookup] |
 | Cart (get/create/update/cancel) | ✅ | ✅ | ✅ | ✅ | ✅ | — | — |
 | Checkout create | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Checkout get | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -28,6 +28,9 @@ caveat noted in a footnote below. Derived 2026-09-24.
 | Payment method / saved address / shopper data | — | — | — | — | — | — | — |
 | Auth type | Admin + Storefront token | Site-scoped OAuth access token | Consumer key/secret (Basic Auth) | Client id + access token | Admin bearer token | OAuth 2.0 (PKCE) access token + `x-api-key` | Long-lived Graph API (Page/catalog) token |
 | Standalone exe | ✅ | ✅ | ✅ | ✅ | ✅ | ✅[^pending-exe] | ✅[^pending-exe] |
+
+[^lookup]: The base `Adapter` default: one `get_product` request per id, with a capped number of
+    ids per call. Shopify batches natively in a single request.
 
 [^redirect]: Etsy's and Instagram's public APIs have no cart/checkout endpoint at all —
     `create_checkout`/`get_checkout` return a redirect link to the platform's own hosted

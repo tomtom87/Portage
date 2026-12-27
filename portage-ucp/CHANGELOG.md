@@ -6,6 +6,8 @@ pre-1.0, so APIs may still shift between minor versions.
 
 ## [Unreleased]
 
+- **Fixed: `lookup_catalog` works on every adapter that implements `get_product`.** `Adapter#lookup_catalog` raised `NotImplementedError`, and only Shopify overrode it, so the tool failed on the Wix, WooCommerce, BigCommerce, Magento, Etsy and Instagram adapters and on `ReferenceAdapter`, all of which advertise catalog. The default now calls `get_product` once per distinct id, in request order, and omits the ones that return `nil`; other errors propagate. It accepts at most 20 distinct ids (`Adapter::LOOKUP_BATCH_LIMIT`) and raises the new `RequestTooLargeError` above that, which `Mcp::Server` answers with JSON-RPC `-32602`. Adapters that override `lookup_catalog` are unaffected (design-log §76).
+
 ## [0.17.0] - 2026-10-22
 
 - **Changed: requires `mcp` `~> 1.8`** (was `~> 0.24`), which serves MCP 2026-07-28 through `server/discover` and keeps `initialize` for 2025-11-25 and earlier. Minor bump because the `mcp` requirement moved from 0.x to 1.x; no API change and no changes under `lib/`.

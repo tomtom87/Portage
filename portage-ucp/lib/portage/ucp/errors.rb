@@ -22,6 +22,10 @@ module Portage
     # comment.
     class InvalidMandateError < Error; end
     class RateLimitExceededError < Error; end
+    # Raised when a batch request holds more items than the adapter accepts.
+    # Mcp::Server answers it with JSON-RPC -32602, per UCP's catalog lookup
+    # "Batch Size" rule.
+    class RequestTooLargeError < Error; end
     # Raised by #complete_checkout when the platform rejects completion
     # because a line item is out of stock or otherwise unavailable —
     # design-log §16 "Stock/availability going stale": the gem re-checks by
