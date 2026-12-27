@@ -1,7 +1,7 @@
 ---
 name: portage-openclaw
 description: How to drive Portage through the `portage_*` tools in OpenClaw. Maps each step of the buy and shop-research flows to its tool, and says which tools need the user's approval or have to be enabled first. Use alongside the `buy` and `shop-research` skills whenever the user asks you to shop, compare, buy or track an order.
-version: 0.1.3
+version: 0.1.4
 metadata:
   openclaw:
     homepage: https://portage.readthedocs.io/en/latest/
