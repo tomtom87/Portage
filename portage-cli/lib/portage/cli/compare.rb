@@ -111,17 +111,15 @@ module Portage
       # --- Finish: exclude origin, score, rank, truncate, rewrite message ---
 
       def finish(result)
-        offers = result[:offers].reject { |o| same_host?(o[:store_host], @origin_host) }
+        offers = result[:offers].reject { |o| origin_store?(o) }
         excluded_origin = result[:offers].length - offers.length
         scored = offers.map { |o| o.merge(match: match_tier(o)) }
-        ranked = scored.sort_by { |o| [TIER_RANK[o[:match]], o[:checkout] ? 0 : 1, o[:amount] || 0] }
+        ranked = Decisions.rank(scored).sort_by.with_index { |o, index| [TIER_RANK[o[:match]], index] }
         kept = ranked.first(@result_limit)
         result.merge(offers: kept, message: compare_summary(kept, ranked.length - kept.length, excluded_origin))
       end
 
-      def same_host?(candidate_host, origin_host)
-        candidate_host && origin_host && candidate_host.downcase == origin_host.downcase
-      end
+      def origin_store?(offer) = parse_http(offer[:store])&.host.to_s.casecmp?(@origin_host)
 
       # Three tiers, honest about what the wire format can actually prove:
       # barcodes are the one value the spec treats as globally unique, so
@@ -130,7 +128,8 @@ module Portage
       # explicit --id hit that isn't a barcode match — lands in :likely.
       # Everything else rode in on the search query alone.
       def match_tier(offer)
-        candidate = offer[:identity_values]
+        # An offer source's offers don't come through #offer, so have none.
+        candidate = offer[:identity_values] || {}
         return :confirmed if shared_barcode?(candidate[:barcodes])
         return :likely if shared_sku?(candidate[:sku]) || explicit_hit?(candidate)
 
