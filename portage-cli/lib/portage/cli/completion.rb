@@ -1,3 +1,5 @@
+require_relative "store_text"
+
 module Portage
   module Cli
     # What a store's answer to `complete_checkout` means for the shopper's
@@ -42,6 +44,35 @@ module Portage
       def reason(checkout)
         texts = Array(checkout["messages"]).map { |message| message["content"] }.grep(String)
         texts.join(" ").gsub(/\s+/, " ").strip.then { |text| text unless text.empty? }
+      end
+
+      # A store's checkout with every part in the shape its readers expect.
+      # A malformed one must never raise: after payment that would hide a
+      # purchase from the person who made it. A line that can't be read is
+      # kept, empty, so it still counts as one nobody asked for.
+      def readable(checkout)
+        return {} unless checkout.is_a?(Hash)
+
+        lists = checkout.slice("totals", "links", "messages").transform_values { |list| [list].flatten.grep(Hash) }
+        lists["line_items"] = readable_lines(checkout["line_items"]) if checkout["line_items"]
+        lists["currency"] = nil unless checkout["currency"].is_a?(String)
+        lists["order"] = nil unless checkout["order"].is_a?(Hash)
+        checkout.merge(lists)
+      end
+
+      def readable_lines(lines)
+        [lines].flatten.map do |line|
+          line = {} unless line.is_a?(Hash)
+          line.merge("item" => line["item"].is_a?(Hash) ? line["item"] : {})
+        end
+      end
+
+      # @param checkout [Hash] a completed checkout, already readable.
+      # @return [Hash] what its order confirmation gives of `order_id:` and
+      #   `permalink_url:`, for `orders status` to ask about later.
+      def order(checkout)
+        order = checkout["order"] || {}
+        { order_id: StoreText.line(order["id"]), permalink_url: StoreText.link(order["permalink_url"]) }.compact
       end
 
       def error?(checkout) = checkout["ucp"].is_a?(Hash) && checkout["ucp"]["status"] == "error"

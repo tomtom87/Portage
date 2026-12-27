@@ -845,6 +845,7 @@ module Portage
         url: report[:url], query: query, outcome: report[:outcome], source: report[:source],
         checkout_id: report[:checkout_id], checkout_status: report[:checkout_status],
         checkout_url: report[:checkout_url], total: report_total(report), currency: report[:currency],
+        order_id: report[:order_id], permalink_url: report[:permalink_url],
         items: Array(report[:items]).map { |item| item.transform_keys(&:to_s) }, message: report[:message]
       )
     end

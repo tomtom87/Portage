@@ -32,14 +32,31 @@ module Portage
       # @param items [Array<Hash>] what the checkout holds (`id`, `title`,
       #   `quantity`), not the search results it was picked from.
       # @param total [Integer, nil] minor units of `currency`.
+      # @param order_id [String, nil] the store's order, once it confirmed
+      #   one, with its page there (`permalink_url`). Left out when unknown.
       # rubocop:disable Metrics/ParameterLists -- all keywords; one entry's fields
       def record_purchase(url:, query:, outcome:, message:, source: nil, checkout_id: nil, checkout_status: nil,
-                          checkout_url: nil, total: nil, currency: nil, items: [])
+                          checkout_url: nil, total: nil, currency: nil, items: [], order_id: nil,
+                          permalink_url: nil)
         # rubocop:enable Metrics/ParameterLists
         append("purchases", { "url" => url, "query" => query, "outcome" => outcome, "source" => source,
                               "checkout_id" => checkout_id, "checkout_status" => checkout_status,
                               "checkout_url" => checkout_url, "total" => total, "currency" => currency,
-                              "items" => items, "message" => message, "at" => @now })
+                              "items" => items, "message" => message, "at" => @now,
+                              **{ "order_id" => order_id, "permalink_url" => permalink_url }.compact })
+      end
+
+      # Rewrites a purchase whose payment was pending (see PendingPayment).
+      # Reads the file again first: asking the store takes a while, and
+      # another run may have added entries meanwhile.
+      # @param purchase [Hash] the entry, as #purchases returned it.
+      def settle_purchase(purchase, **fields)
+        @store = read
+        entry = @store["purchases"].reverse.find { |saved| saved == purchase }
+        return unless entry
+
+        entry.merge!(fields.transform_keys(&:to_s))
+        write
       end
 
       # @param url [String, nil] the store, for a `portage buy` that never

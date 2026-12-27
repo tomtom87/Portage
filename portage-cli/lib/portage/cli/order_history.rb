@@ -10,8 +10,8 @@ module Portage
     # local records none of which is a full order on its own (docs/plans/
     # buyer-mcp-server.md Phase 1): the journal (what was bought, per line
     # item), the order ledger (permalink and adjustments, keyed by order id)
-    # and CLI history (hand-offs and store URLs that never reached a journal
-    # row). Read-only, and nothing is backfilled: an entry says which record
+    # and CLI history (hand-offs, store URLs, and purchases from a remote
+    # store, none of which reach a journal row). Read-only, and nothing is backfilled: an entry says which record
     # it came from (`source`), so a gap shows rather than being papered over.
     #
     # A history entry carries a `checkout_id`, not an order id; the
@@ -54,12 +54,13 @@ module Portage
         by_key = history_by_key(transactions)
         rows.group_by { |row| row["order_id"] || row["idempotency_key"] }.map do |order_id, group|
           first = group.first
-          titles = item_titles(by_key[first["idempotency_key"]])
+          purchase = by_key[first["idempotency_key"]]
+          titles = item_titles(purchase)
           items = group.map do |row|
             { "product_id" => row["product_id"], "title" => titles[row["product_id"]],
               "quantity" => row["quantity"], "amount" => row["amount"] }
           end
-          journal_entry(order_id, first, items)
+          journal_entry(order_id, first, items).merge("store_url" => store_url(purchase, first["shop"]))
         end
       end
 
@@ -70,6 +71,10 @@ module Portage
           "total" => items.filter_map { |item| item["amount"] }.then { |amounts| amounts.sum unless amounts.empty? },
           "items" => items, "permalink_url" => order["permalink_url"], "adjustments" => order["adjustments"] || [] }
       end
+
+      # History has the address the purchase was made at; without it, the
+      # host is all there is.
+      def store_url(purchase, shop) = purchase&.fetch("url", nil) || (shop && "https://#{shop}")
 
       def ledger_order(order_id)
         record = @order_ledger.find(order_id) if order_id
@@ -89,13 +94,14 @@ module Portage
       end
 
       def history_entry(purchase)
-        { "source" => "history", "order_id" => nil, "shop" => host_of(purchase["url"]),
+        { "source" => "history", "order_id" => purchase["order_id"], "shop" => host_of(purchase["url"]),
+          "store_url" => purchase["url"],
           "recorded_at" => Time.at(purchase["at"]).utc.iso8601, "currency" => purchase["currency"],
           "total" => purchase["total"], "outcome" => purchase["outcome"], "checkout_url" => purchase["checkout_url"],
           "items" => Array(purchase["items"]).map do |item|
             { "product_id" => item["id"], "title" => item["title"], "quantity" => item["quantity"] }
           end,
-          "permalink_url" => nil, "adjustments" => [] }
+          "permalink_url" => purchase["permalink_url"], "adjustments" => [] }
       end
 
       # idempotency_key => the history purchase made under it, so a journal
