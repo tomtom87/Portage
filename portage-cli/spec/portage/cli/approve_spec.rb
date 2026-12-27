@@ -27,6 +27,15 @@ RSpec.describe Portage::Cli::Approve do
     )
   end
 
+  it "shows the total with the currency's own decimals" do
+    shown = [[5000, "JPY"], [1250, "KWD"]].map do |total, currency|
+      priced = @quotes.create(store: "https://shop.example", product_id: "p1", qty: 1, total: total, currency: currency)
+      described_class.summary(priced, history: @history)[:total_display]
+    end
+
+    expect(shown).to eq(["5000 JPY", "1.250 KWD"])
+  end
+
   it "says unknown for a quote with no total" do
     unpriced = @quotes.create(store: "https://shop.example", product_id: "p1", qty: 1, total: nil, currency: nil)
 

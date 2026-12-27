@@ -6,6 +6,8 @@ pre-1.0, so APIs may still shift between minor versions.
 
 ## [Unreleased]
 
+- **Fix: amounts in currencies without two decimals.** Every amount was sent as hundredths, so ¥5000 went out as `500000`, 100 times too much, and KWD 1.250 as `125`, a tenth of the price. They are now in the currency's own minor units, as UCP requires. The next release must require the `portage-ucp` release that adds `Support::Amounts.exponent`; the gemspec constraint changes in that release commit.
+
 ## [0.2.0] - 2026-10-05
 
 - **Breaking: removed the `site_url:` keyword from `Mapper.product`.** Nothing passed it. A caller passing `site_url:` now gets an `ArgumentError`. Minor-level change for a pre-1.0 gem.

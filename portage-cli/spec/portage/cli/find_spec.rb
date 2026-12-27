@@ -214,10 +214,22 @@ RSpec.describe Portage::Cli::Find do
   it "filters out offers above --max-price" do
     allow(Portage::Ucp::Client).to receive(:discover).and_return(session(products: [product]))
 
-    report = find(backends: [backend("duckduckgo", ["https://shop.example"])], max_price: 1000).call
+    report = find(backends: [backend("duckduckgo", ["https://shop.example"])], max_price: 10).call
 
     expect(report[:offers]).to be_empty
     expect(report[:message]).to include("none stock")
+  end
+
+  it "holds each offer to --max-price in that offer's own currency" do
+    priced = [["yen", 5000, "JPY"], ["dear_yen", 5001, "JPY"], ["dinar", 5_000_000, "KWD"], ["usd", 500_000, "USD"]]
+             .map do |id, amount, currency|
+      { "id" => id, "title" => id, "price_range" => { "min" => { "amount" => amount, "currency" => currency } } }
+    end
+    allow(Portage::Ucp::Client).to receive(:discover).and_return(session(products: priced))
+
+    report = find(backends: [backend("duckduckgo", ["https://shop.example"])], max_price: 5000.0).call
+
+    expect(report[:offers].map { |o| o[:product_id] }).to contain_exactly("yen", "dinar", "usd")
   end
 
   it "reads a bare integer price as minor units with no currency" do
@@ -300,7 +312,7 @@ RSpec.describe Portage::Cli::Find do
     it "filters an offer source's offers above --max-price too, keeping unpriced ones" do
       unpriced = catalog_offer.merge(product_id: "unpriced", amount: nil, currency: nil)
 
-      report = find(backends: [], max_price: 1000, offer_sources: [offer_source([catalog_offer, unpriced])]).call
+      report = find(backends: [], max_price: 10, offer_sources: [offer_source([catalog_offer, unpriced])]).call
 
       expect(report[:offers].map { |o| o[:product_id] }).to eq(["unpriced"])
     end
@@ -463,7 +475,7 @@ RSpec.describe Portage::Cli::Find do
     it "accepts a bare host and applies --max-price" do
       allow(Portage::Ucp::Client).to receive(:discover).and_return(session(products: [product]))
 
-      report = scoped(store: "shop.example", max_price: 1000).call
+      report = scoped(store: "shop.example", max_price: 10).call
 
       expect(report[:offers]).to be_empty
       expect(Portage::Ucp::Client).to have_received(:discover).with("https://shop.example", anything)

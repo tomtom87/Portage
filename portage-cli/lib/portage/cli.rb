@@ -250,16 +250,11 @@ module Portage
           opts[:secondhand] = true
         end
         parser.on("--limit N", Integer) { |v| opts[:limit] = v }
-        parser.on("--max-price N", Float) { |v| opts[:max_price] = to_minor_units(v) }
+        parser.on("--max-price N", Float) { |v| opts[:max_price] = v }
         parser.on("--json") { opts[:json] = true }
         ProxySettings.add_options(parser, opts[:proxy])
       end
     end
-
-    # `--max-price 400` means 400 of whatever the offer is priced in, and the
-    # comparison happens per-offer in that offer's own currency — no FX
-    # conversion, and no attempt to handle zero-decimal currencies like JPY.
-    def self.to_minor_units(major) = (major * 100).round
 
     # --- ask ---
 
@@ -420,7 +415,7 @@ module Portage
         parser.on("--product-id ID") { |v| opts[:origin_product_id] = v }
         parser.on("--id VALUE") { |v| opts[:identity] << v }
         parser.on("--results N", Integer) { |v| opts[:results] = v }
-        parser.on("--max-price N", Float) { |v| opts[:max_price] = to_minor_units(v) }
+        parser.on("--max-price N", Float) { |v| opts[:max_price] = v }
         parser.on("--json") { opts[:json] = true }
         ProxySettings.add_options(parser, opts[:proxy])
       end
@@ -948,7 +943,7 @@ module Portage
       parser.on("--query QUERY") { |v| parsed[:find][:query] = buy[:query] = v }
       parser.on("--store URL") { |v| parsed[:store] = v }
       parser.on("--limit N", Integer) { |v| parsed[:find][:limit] = v }
-      parser.on("--max-price N", Float) { |v| parsed[:find][:max_price] = buy[:max_price] = to_minor_units(v) }
+      parser.on("--max-price N", Float) { |v| parsed[:find][:max_price] = buy[:max_price] = v }
     end
 
     # --- pick / approve (docs/plans/human-pick-and-approve.md Phase 2) ---

@@ -90,6 +90,12 @@ module Portage
         nil
       end
 
+      # A retailer API's decimal price -> minor units of its currency, or nil
+      # when it isn't a number.
+      def self.minor_units(price, currency)
+        Float(price, exception: false)&.then { |f| Portage::Ucp::Support::Amounts.decimal_to_minor(f, currency) }
+      end
+
       # Shopify's global catalog search (`catalog.shopify.com/api/ucp/mcp`)
       # — answers `search_catalog` anonymously with a correct agent profile,
       # across every merchant on the platform, not just the ones a web
@@ -236,11 +242,7 @@ module Portage
           return nil if url.to_s.empty?
 
           { store: STORE, source: name, checkout: false, product_id: item["itemId"]&.to_s, title: item["name"],
-            amount: minor_units(item["salePrice"]), currency: "USD", url: url }
-        end
-
-        def minor_units(price)
-          price.is_a?(Numeric) ? (price * 100).round : nil
+            amount: OfferSources.minor_units(item["salePrice"], "USD"), currency: "USD", url: url }
         end
       end
 
@@ -294,11 +296,7 @@ module Portage
 
           price = item["price"] || {}
           { store: origin, source: name, checkout: false, product_id: item["itemId"], title: item["title"],
-            amount: minor_units(price["value"]), currency: price["currency"], url: url }
-        end
-
-        def minor_units(value)
-          Float(value, exception: false)&.then { |f| (f * 100).round }
+            amount: OfferSources.minor_units(price["value"], price["currency"]), currency: price["currency"], url: url }
         end
       end
 
@@ -336,11 +334,7 @@ module Portage
           return nil if url.to_s.empty?
 
           { store: STORE, source: name, checkout: false, product_id: item["sku"]&.to_s, title: item["name"],
-            amount: minor_units(item["salePrice"]), currency: "USD", url: url }
-        end
-
-        def minor_units(price)
-          price.is_a?(Numeric) ? (price * 100).round : nil
+            amount: OfferSources.minor_units(item["salePrice"], "USD"), currency: "USD", url: url }
         end
       end
 
@@ -386,12 +380,13 @@ module Portage
 
         def listing_url(id) = id && "https://www.etsy.com/listing/#{id}"
 
-        # Etsy's Money resource: minor units already, via amount/divisor
-        # (amount: 1999, divisor: 100 == $19.99) rather than a decimal.
+        # Etsy's Money resource: an integer over its own divisor (amount:
+        # 1999, divisor: 100 == $19.99) rather than a decimal.
         def price_of(price)
           return [nil, nil] unless price.is_a?(Hash) && price["amount"].is_a?(Numeric)
 
-          [price["amount"], price["currency_code"]]
+          currency = price["currency_code"]
+          [Portage::Ucp::Support::Amounts.subunits_to_minor(price["amount"], currency, price["divisor"]), currency]
         end
       end
 
@@ -463,8 +458,8 @@ module Portage
           price = price_field(item)
           return [nil, nil] unless price.is_a?(Hash)
 
-          amount = price["amount"] || price["Amount"]
-          [amount.is_a?(Numeric) ? (amount * 100).round : nil, price["currency"] || price["Currency"]]
+          currency = price["currency"] || price["Currency"]
+          [OfferSources.minor_units(price["amount"] || price["Amount"], currency), currency]
         end
 
         def price_field(item)

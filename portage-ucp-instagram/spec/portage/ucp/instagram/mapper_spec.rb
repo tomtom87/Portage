@@ -6,6 +6,11 @@ RSpec.describe Portage::Ucp::Instagram::Mapper do
       expect(described_class.money("25.00 USD")).to eq(Portage::Ucp::Money.new(amount_minor: 2500, currency: "USD"))
     end
 
+    it "scales by the currency's own exponent" do
+      expect(["5000 JPY", "1.250 KWD"].map { |p| described_class.money(p).amount_minor }).to eq([5000, 1250])
+      expect(["5000 JPY", "1.250 KWD"].map { |p| described_class.price(p).amount }).to eq([5000, 1250])
+    end
+
     it "defaults to zero/nil for a nil price" do
       expect(described_class.money(nil)).to eq(Portage::Ucp::Money.new(amount_minor: 0, currency: nil))
     end

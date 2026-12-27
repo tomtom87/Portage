@@ -37,8 +37,8 @@ module Portage
       PER_STORE_RESULTS = 5
       THROTTLE = 0.1
 
-      # @param max_price [Integer, nil] minor units, matching the protocol's
-      #   own money representation — the CLI converts from major units.
+      # @param max_price [Numeric, nil] major units of whatever currency each
+      #   offer is priced in (see Money.over_max?).
       # @param offer_sources [Array<#offers>, nil] a second kind of backend
       #   (OfferSources) that answers offers directly, with no manifest
       #   probe of its own — see #call. nil (the default) is
@@ -190,7 +190,7 @@ module Portage
         offers = @offer_sources.flat_map do |source|
           source.offers(@query, limit: PER_STORE_RESULTS, context: BuyerContext.from_env)
         end
-        offers.reject { |offer| over_max_price?(offer[:amount]) }
+        offers.reject { |offer| Money.over_max?(offer[:amount], offer[:currency], @max_price) }
       end
 
       def upgradable?(existing, uri)
@@ -266,7 +266,8 @@ module Portage
 
       def offer(store, product)
         amount, currency = price_of(product)
-        return nil if over_max_price?(amount)
+        # An unpriced offer stays in: no price isn't the same as too dear.
+        return nil if Money.over_max?(amount, currency, @max_price)
 
         OfferSources.with_product(
           { store: store[:origin], source: store[:source], checkout: store[:checkout],
@@ -274,9 +275,6 @@ module Portage
             amount: amount, currency: currency, url: field(product, "url") }, product
         )
       end
-
-      # An unpriced offer stays in: no price isn't the same as too dear.
-      def over_max_price?(amount) = @max_price && amount && amount > @max_price
 
       # Buyable first, then cheapest, then unpriced (see Decisions.rank —
       # core's Support::OfferRanking, the rule portage-ucp-decision's

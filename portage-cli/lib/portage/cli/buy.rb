@@ -80,7 +80,7 @@ module Portage
       #   rolling cap and velocity limit count. nil (the default) is the
       #   real ~/.portage/transactions.json, the file Dispatcher writes for
       #   own-store purchases.
-      # @param max_price [Integer, nil] the most one unit may cost, in minor
+      # @param max_price [Numeric, nil] the most one unit may cost, in major
       #   units (same as Find's). A product priced above it is never picked,
       #   even with a --product-id; one with no price to go on still is, as
       #   in Find, and the checkout's own total then meets the spend policy.
@@ -1057,7 +1057,7 @@ module Portage
       end
 
       def no_match_message
-        budget = @max_price ? " at or under #{@max_price} minor units" : ""
+        budget = @max_price ? " at or under #{@max_price.to_s.delete_suffix('.0')} in the store's currency" : ""
         return "No product matched \"#{@query}\"#{budget}." unless @product_id
 
         "Product #{@product_id} isn't in this store's results for \"#{@query}\"#{budget}."
@@ -1116,8 +1116,8 @@ module Portage
       def within_max_price?(product)
         return true unless @max_price
 
-        price = expected_unit_price(product, line_item_id_of(product))
-        price.nil? || price <= @max_price
+        price = expected_price_of(product, line_item_id_of(product)) || {}
+        !Money.over_max?(price["amount"], price["currency"], @max_price)
       end
 
       # A product with no variant availability to go on counts as buyable —

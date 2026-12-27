@@ -196,6 +196,18 @@ RSpec.describe Portage::Cli::OfferSources::EbayBrowse do
                             url: "https://www.ebay.com/itm/1" }])
   end
 
+  it "reads a price in the currency's own minor units" do
+    prices = [%w[5000 JPY], %w[1.250 KWD], %w[19.99 USD], [nil, nil]]
+    items = prices.map do |value, currency|
+      { "itemId" => "v1|1", "title" => "Kettle", "itemWebUrl" => "https://www.ebay.com/itm/1",
+        "price" => { "value" => value, "currency" => currency }, "buyingOptions" => ["FIXED_PRICE"] }
+    end
+    stub_request(:get, /api\.ebay\.com/).to_return(body: { "itemSummaries" => items }.to_json, status: 200)
+
+    expect(described_class.new(access_token: "tok").offers("kettle").map { |o| o[:amount] })
+      .to eq([5000, 1250, 1999, nil])
+  end
+
   it "drops an item that isn't Buy It Now even if the API sent one back anyway" do
     stub_request(:get, /api\.ebay\.com/).to_return(
       body: { "itemSummaries" => [{ "itemId" => "v1|1", "itemWebUrl" => "https://www.ebay.com/itm/1",
@@ -243,7 +255,7 @@ RSpec.describe Portage::Cli::OfferSources::EtsyListings do
     expect(stub).to have_been_requested
   end
 
-  it "reads the Money resource's minor units directly, no conversion" do
+  it "reads the Money resource's integer amount" do
     stub_request(:get, /openapi\.etsy\.com/).to_return(
       body: { "results" => [{ "listing_id" => 987, "title" => "Kettle",
                               "price" => { "amount" => 1999, "divisor" => 100, "currency_code" => "USD" },
@@ -256,6 +268,14 @@ RSpec.describe Portage::Cli::OfferSources::EtsyListings do
     expect(offers).to eq([{ store: "https://www.etsy.com", source: "etsy_listings", checkout: false,
                             product_id: "987", title: "Kettle", amount: 1999, currency: "USD",
                             url: "https://www.etsy.com/listing/987/kettle" }])
+  end
+
+  it "rescales an amount whose divisor isn't the currency's own" do
+    price = { "amount" => 500_000, "divisor" => 100, "currency_code" => "JPY" }
+    stub_request(:get, /openapi\.etsy\.com/)
+      .to_return(body: { "results" => [{ "listing_id" => 987, "price" => price }] }.to_json, status: 200)
+
+    expect(described_class.new(api_key: "k1").offers("kettle").first).to include(amount: 5000, currency: "JPY")
   end
 
   it "builds a listing URL from the id when the API doesn't send one" do

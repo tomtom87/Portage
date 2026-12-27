@@ -13,8 +13,8 @@ module Portage
       module Mapper
         module_function
 
-        def minor_units(amount)
-          Portage::Ucp::Support::Amounts.decimal_to_minor(amount)
+        def minor_units(amount, currency)
+          Portage::Ucp::Support::Amounts.decimal_to_minor(amount, currency)
         end
 
         # dev.ucp.shopping.catalog's Price (types/price.json) — the
@@ -22,7 +22,7 @@ module Portage
         # Variant field carries currency directly rather than through the
         # arithmetic-only Money type.
         def price(amount, currency)
-          Portage::Ucp::Price.new(amount: minor_units(amount), currency: currency)
+          Portage::Ucp::Price.new(amount: minor_units(amount, currency), currency: currency)
         end
 
         def description(node)
@@ -113,9 +113,9 @@ module Portage
         def cart(node)
           Portage::Ucp::Cart.new(
             id: node["id"],
-            line_items: (node["lineItems"] || []).map { |n| line_item(n) },
+            line_items: (node["lineItems"] || []).map { |n| line_item(n, node["currency"]) },
             currency: node["currency"],
-            totals: totals(node["priceSummary"] || {})
+            totals: totals(node["priceSummary"] || {}, node["currency"])
           )
         end
 
@@ -127,9 +127,9 @@ module Portage
           Portage::Ucp::Checkout.new(
             id: node["id"],
             status: status,
-            line_items: (node["lineItems"] || []).map { |n| line_item(n) },
+            line_items: (node["lineItems"] || []).map { |n| line_item(n, node["currency"]) },
             currency: node["currency"],
-            totals: totals(node["priceSummary"] || {}),
+            totals: totals(node["priceSummary"] || {}, node["currency"]),
             links: [],
             order: order
           )
@@ -140,8 +140,8 @@ module Portage
         # field (only a per-cart/checkout `priceSummary` aggregate), so the
         # line total is unit price * quantity, same as Shopify's variant
         # price * quantity for a line with no discounts applied.
-        def line_item(node)
-          unit_price = minor_units(node.dig("price", "amount"))
+        def line_item(node, currency)
+          unit_price = minor_units(node.dig("price", "amount"), currency)
           quantity = node["quantity"]
           line_total = unit_price * quantity
           Portage::Ucp::LineItem.new(
@@ -154,10 +154,10 @@ module Portage
         end
 
         # Builds the top-level totals array from Wix's priceSummary.
-        def totals(summary)
-          Portage::Ucp::Support::Totals.summary(subtotal: minor_units(summary.dig("subtotal", "amount")),
-                                                tax: minor_units(summary.dig("tax", "amount")),
-                                                total: minor_units(summary.dig("total", "amount")))
+        def totals(summary, currency)
+          Portage::Ucp::Support::Totals.summary(subtotal: minor_units(summary.dig("subtotal", "amount"), currency),
+                                                tax: minor_units(summary.dig("tax", "amount"), currency),
+                                                total: minor_units(summary.dig("total", "amount"), currency))
         end
 
         # Wix Order line items carry their own coarse fulfillmentStatus
@@ -176,24 +176,24 @@ module Portage
         # public order-status page URL (that's rendered on the buyer's Thank
         # You page client-side, not exposed via this API).
         def order(node)
-          subtotal_amount = minor_units(node.dig("priceSummary", "subtotal", "amount"))
-          total_amount = minor_units(node.dig("priceSummary", "total", "amount"))
+          subtotal_amount = minor_units(node.dig("priceSummary", "subtotal", "amount"), node["currency"])
+          total_amount = minor_units(node.dig("priceSummary", "total", "amount"), node["currency"])
           Portage::Ucp::Order.new(
             id: node["id"],
             checkout_id: node["checkoutId"] || "",
             permalink_url: "",
-            line_items: (node["lineItems"] || []).map { |n| order_line_item(n) },
+            line_items: (node["lineItems"] || []).map { |n| order_line_item(n, node["currency"]) },
             fulfillment: Portage::Ucp::Fulfillment.new,
             currency: node["currency"],
             totals: Portage::Ucp::Support::Totals.summary(subtotal: subtotal_amount, total: total_amount)
           )
         end
 
-        def order_line_item(node)
+        def order_line_item(node, currency)
           quantity = node["quantity"]
           status = Portage::Ucp::Support::LineItemStatus.from_table(ORDER_LINE_ITEM_STATUS, node["fulfillmentStatus"])
           fulfilled = Portage::Ucp::Support::LineItemStatus.fulfilled_quantity(status, quantity)
-          unit_price = minor_units(node.dig("price", "amount"))
+          unit_price = minor_units(node.dig("price", "amount"), currency)
           line_total = unit_price * quantity
           Portage::Ucp::OrderLineItem.new(
             id: node["id"],
