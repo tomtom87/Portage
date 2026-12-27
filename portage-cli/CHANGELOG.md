@@ -6,6 +6,10 @@ pre-1.0, so APIs may still shift between minor versions.
 
 ## [Unreleased]
 
+- **Added: `buy` stops with `untrusted_connection` when a store's https certificate fails.** It used to carry on to `dead_end` and tell you to visit the store yourself. Nothing is sent and nothing is opened.
+- **Changed: an `http://` store address is asked over https.** So is an https page's redirect to http. This machine and private networks keep http.
+- **Added: `portage doctor` says whether connections use post-quantum key exchange.** They do on OpenSSL 3.5 or newer, wherever the store supports it, with nothing to switch on.
+- **Fix: `portage doctor` no longer gives the opposite proxy advice.** It said `https_proxy` did nothing and to set `http_proxy` instead, which stopped being true when requests moved to the shared connection. It now reports what `https://` and `http://` requests each use, and says so when only `http_proxy` is set and https stores go direct. The store lookup itself (`/.well-known/ucp`) follows `https_proxy` and `--proxy` with the next `portage-ucp-client`.
 - **Added: a warning when the final total is higher than the one approved.** Once a purchase completes, `buy` compares the store's final total with the quote's (or, without a quote, the checkout's own just before payment) and adds a warning with both amounts if it's higher, in another currency, or missing. The outcome stays `purchased`. `orders reconcile` and `buy --wait` put any difference from the hand-off amount in `note`, which now also shows in the text output, the `handoff_settled` event, the `terminal` channel and the webhook. Issue #204.
 - **Fix: a malformed reply after payment no longer hides the purchase.** `buy` crashed
   while reading it, so a paid order looked like a failure. It now reports `purchased`,

@@ -6,6 +6,27 @@ pre-1.0, so APIs may still shift between minor versions.
 
 ## [Unreleased]
 
+- **Fix: every call follows `ProxyConfig.current`, not only discovery.** Tool calls
+  over MCP and REST read just the environment's proxy, so `portage --proxy` and
+  `--no-env-proxy` didn't reach them, and a payment could go through an env proxy
+  meant to be kept off it. `complete_checkout` and payment tools use the `payment`
+  route, the rest `store`. A chain, gateway or proxy headers can't be used here and
+  raises `UnsupportedProxyError` instead of going direct. An explicit `proxy:` still wins.
+- **Changed: `discover` raises `EndpointError`, a `DiscoveryError`, when the manifest is
+  fine but its endpoint fails.** Raw Faraday, OpenSSL, URI and `mcp` errors escaped.
+- **Changed: no checkout over plain http.** `discover` asks an `http://` store over
+  https, and an `http://` endpoint raises the new `InsecureEndpointError` (a
+  `DiscoveryError`). Loopback, private addresses, `.localhost`, `.test` and dotless
+  hosts keep http.
+- **Fix: `Client.discover` fetches the manifest through the right proxy.** That
+  first request was a bare `Net::HTTP` call, which reads only `http_proxy`, so
+  behind a mandatory `https_proxy` every https store failed with
+  `DiscoveryError`. It also ignored `discover`'s own `proxy:`. It now uses
+  `Portage::Ucp::Support::Connection`: `proxy:` first, then
+  `ProxyConfig.current`, then `https_proxy`/`http_proxy` by the store's scheme,
+  honoring `no_proxy`. `http_proxy` alone no longer applies to an https store,
+  same as the tool calls that follow. Requires `portage-ucp` `~> 0.10`.
+
 ## [0.9.0] - 2026-11-25
 
 - **Added: `Session#ask`** (`dev.ucp.common.ask`). `ask(query:, ids: nil,

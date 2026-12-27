@@ -68,6 +68,18 @@ module Portage
       # "no native UCP support" the way a 404 does.
       class ManifestShapeError < DiscoveryError; end
 
+      # Raised when a store's endpoint is plain http. Nothing would prove
+      # who answers there, so no cart, address or payment is sent to it.
+      class InsecureEndpointError < DiscoveryError; end
+
+      # Raised by .discover when the store's manifest was fine but the
+      # endpoint it names couldn't be used. `#cause` says why.
+      class EndpointError < DiscoveryError; end
+
+      # Raised when the proxy set for a call is one these calls can't use.
+      # Not a DiscoveryError: the settings are at fault, not the store.
+      class UnsupportedProxyError < Error; end
+
       # Raised by Transports::Http when a call is made without
       # `meta: { agent_profile: <url> }` — real UCP servers (confirmed
       # against Shopify's 2026-08-25 rollout) fetch and verify this URL

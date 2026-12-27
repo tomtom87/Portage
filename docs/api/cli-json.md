@@ -42,8 +42,8 @@ A non-zero exit is not a failure of the tool. Read the JSON first.
 
 For `buy`, the exit code follows the flags, not the `outcome`. Do not use it to detect a purchase.
 
-- `handoff_only`, `dead_end`, `agent_profile_missing`, `request_rejected`, `adapter_misconfigured`, `adapter_error`, `webmcp_*`, `invalid_option`, and, from `buy --offer` and `buy --quote`, `offer_not_found`, `quote_not_found` and `quote_used` exit `1`.
 - `purchased`, `dry_run`, `needs_confirmation`, `needs_approval`, `quote_changed`, `express_stop`, `requires_escalation`, `policy_blocked`, `total_unknown`, `low_confidence`, `check_held`, `checkout_mismatch`, `no_payment_token`, `permission_denied` exit `0`. So do `no_match`, `browse_only`, `store_refused` and `unsupported_wire_shape`.
+- `handoff_only`, `dead_end`, `untrusted_connection`, `agent_profile_missing`, `request_rejected`, `adapter_misconfigured`, `adapter_error`, `webmcp_*`, `invalid_option`, and, from `buy --offer` and `buy --quote`, `offer_not_found`, `quote_not_found` and `quote_used` exit `1`.
 
 Source: `cli.rb` (`execute_buy`, `buy_exit_code`, `print_prompt_result`, `run_find`, `report_doctor`, `report_browser_import`)
 
@@ -248,6 +248,7 @@ Only `purchased` means the order was placed.
 | `browse_only` | Catalog only, no UCP checkout. | when an adapter gives a link |
 | `no_match` | Nothing matched the query, `--max-price`, or `--product-id`. | no |
 | `dead_end` | No UCP, no WebMCP, no adapter. | no |
+| `untrusted_connection` | The server's https certificate didn't prove it is the store: a lapsed certificate, or someone on the network redirecting you. Or the store takes checkouts over plain http. Nothing was paid, and there is no hand-off, since a browser would reach the same server. | no |
 | `agent_profile_missing` | `PORTAGE_AGENT_PROFILE` is not set. | no |
 | `request_rejected` | The store rejected the request. Often an agent profile it cannot fetch. | no |
 | `unsupported_wire_shape` | The store speaks a UCP shape this version does not support. | no |
@@ -335,7 +336,7 @@ To write one:
 
 - **Input:** one JSON object on stdin: the summary in the table above, plus `stage`, `"dry_run"` or `"buy"`, and, on `--quote` runs only, `quote_id` (the single-use quote being bought; the confidence backend never gets it). A check that only cares about real purchases can exit `0` on `dry_run`. Amounts are in minor units.
 - **Answer:** exit `0` to let it through. Any other exit holds the purchase, with stderr (or stdout, if stderr is empty) as the reason, cut to 200 characters.
-- **Environment:** only `PATH`, `HOME`, `LANG`, `LC_ALL`, `TERM`, `TMPDIR` and `TZ`. Read your own API key from your own file.
+- **Environment:** only `PATH`, `HOME`, `LANG`, `LC_ALL`, `TERM`, `TMPDIR` and `TZ`. Read your own API key from your own file. Proxy variables aren't passed either, so behind a proxy put them in the command: `["env", "https_proxy=http://proxy:3128", "acme-portage-check"]` (a Ruby check using plain `Net::HTTP` needs `http_proxy`).
 - **Limits:** 30 seconds. A check that times out, crashes or can't start holds the purchase.
 
 Checks run in config order, after every built-in gate, and stop at the first hold. They can only add a stop, never approve anything. The reason is the check's own text, so treat it as untrusted data.

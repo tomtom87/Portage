@@ -202,6 +202,14 @@ RSpec.describe Portage::Cli::Doctor do
       { "BRAVE_SEARCH_API_KEY" => nil, "GOOGLE_CSE_KEY" => nil, "GOOGLE_CSE_CX" => nil, "PORTAGE_STORES" => nil }
     end
 
+    it "says whether connections use post-quantum key exchange" do
+      finding = -> { described_class.new.call.find { |f| f.check == "post_quantum" } }
+      expect(finding.call.details[:supported]).to be(true).or be(false)
+
+      allow_any_instance_of(OpenSSL::SSL::SSLContext).to receive(:ecdh_curves=).and_raise(OpenSSL::SSL::SSLError)
+      expect(finding.call.message).to include("OpenSSL 3.5 or newer")
+    end
+
     def search_backend_finding(env = {})
       with_env(no_key_env.merge(env)) do
         allow(Portage::Cli::SearchBackends::Allowlist).to receive(:new)
@@ -494,17 +502,24 @@ RSpec.describe Portage::Cli::Doctor do
       expect(finding.message).to include("no_proxy=localhost,127.0.0.1")
     end
 
-    it "flags HTTPS_PROXY set alone as not doing anything for these call sites" do
+    it "reports https_proxy as what https:// requests use" do
       finding = proxy_finding("https_proxy" => "http://proxy.internal:3128")
 
-      expect(finding.message).to include("HTTPS_PROXY/https_proxy is set but http_proxy/HTTP_PROXY is not")
+      expect(finding.message).to eq("https:// requests proxy through http://proxy.internal:3128 (from https_proxy).")
     end
 
-    it "prefers the working http_proxy report over the gap warning when both are set" do
-      finding = proxy_finding("http_proxy" => "http://proxy.internal:3128", "https_proxy" => "http://other:3128")
+    it "says http_proxy alone leaves https:// requests going direct" do
+      finding = proxy_finding("http_proxy" => "http://proxy.internal:3128", "https_proxy" => "")
 
-      expect(finding.message).to include("proxy.internal:3128")
-      expect(finding.message).not_to include("is not")
+      expect(finding.message).to include("https:// requests go direct: set https_proxy")
+    end
+
+    it "reports both when both are set" do
+      finding = proxy_finding("http_proxy" => "http://proxy.internal:3128", "HTTPS_PROXY" => "http://other:3128")
+
+      expect(finding.message).to include("http://other:3128 (from HTTPS_PROXY)",
+                                         "proxy.internal:3128 (from http_proxy)")
+      expect(finding.message).not_to include("direct")
     end
   end
 

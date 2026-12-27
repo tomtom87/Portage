@@ -11,6 +11,8 @@ require_relative "client/session"
 require_relative "client/transports/local_arguments"
 require_relative "client/transports/loopback"
 require_relative "client/transports/stdio"
+require_relative "client/plain_http"
+require_relative "client/transports/proxy_routing"
 require_relative "client/transports/http"
 require_relative "client/transports/rest"
 
@@ -68,7 +70,12 @@ module Portage
                     common_transport: common_wire)
       end
 
+      # The checkout and its payment go to `url`, so an http one is refused.
       def self.url_transport(transport, url, headers, proxy)
+        if PlainHttp.exposed?(URI(url))
+          raise InsecureEndpointError, "#{url} isn't https, so it can't be trusted with a checkout"
+        end
+
         (transport == :rest ? Transports::Rest : Transports::Http).new(url: url, headers: headers, proxy: proxy)
       end
       private_class_method :url_transport
@@ -81,19 +88,31 @@ module Portage
       # @param headers [Hash{String => String}] sent with the manifest GET
       #   and every call after it — e.g. a "User-Agent" naming the app
       #   built on this gem.
-      # @param proxy [String, Hash, nil] forwarded to the Streamable HTTP
-      #   connection this discovers into — see Transports::Http.
+      # @param proxy [String, Hash, nil] used for the manifest GET and
+      #   forwarded to the connection this discovers into — see
+      #   Transports::Http.
       def self.discover(url, headers: {}, proxy: nil)
-        manifest = fetch_manifest(url, headers)
+        manifest = fetch_manifest(url, headers, proxy)
         transport, endpoint = service_endpoint(manifest)
         common = common_endpoint(manifest)
         connect(url: endpoint, headers: headers, capabilities: capability_names(manifest), proxy: proxy,
                 transport: transport, common: (common unless common == [transport, endpoint]))
+      rescue Error
+        raise
+      rescue StandardError => e
+        raise EndpointError, "#{url}'s UCP endpoint failed: #{(e.cause || e).message}"
       end
 
-      def self.fetch_manifest(url, headers = {})
-        uri = URI.parse("#{url.to_s.sub(%r{/\z}, '')}#{MANIFEST_PATH}")
-        response = Net::HTTP.get_response(uri, with_user_agent(headers))
+      # Through Support::Connection, not a bare Net::HTTP, which reads only
+      # http_proxy (never https_proxy) and knew nothing of `proxy:`: behind a
+      # mandatory proxy every https store looked unreachable.
+      def self.fetch_manifest(url, headers, proxy)
+        uri = PlainHttp.upgrade(URI.parse("#{url.to_s.sub(%r{/\z}, '')}#{MANIFEST_PATH}"))
+        request = Net::HTTP::Get.new(uri, with_user_agent(headers))
+        config = Transports::ProxyRouting.config_for(proxy)
+        response = Portage::Ucp::Support::Connection.start(uri, route: :store, proxy: config) do |http|
+          http.request(request)
+        end
         raise DiscoveryError, "GET #{uri} returned #{response.code}" unless response.is_a?(Net::HTTPSuccess)
 
         JSON.parse(response.body)

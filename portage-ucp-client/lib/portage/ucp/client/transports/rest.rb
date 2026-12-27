@@ -42,7 +42,10 @@ module Portage
           # @param proxy [String, Hash, URI, nil] as for Http.
           def initialize(url:, headers: {}, proxy: nil)
             @base = url.to_s.chomp("/")
-            @connection = Faraday.new(headers: Client.with_user_agent(headers), proxy: proxy)
+            @route = :store
+            @connection = Faraday.new(headers: Client.with_user_agent(headers), proxy: proxy) do |faraday|
+              faraday.use(ProxyRouting, route: -> { @route }) unless proxy
+            end
           end
 
           # Returns the response body as a string-keyed Hash, like Http.
@@ -54,6 +57,7 @@ module Portage
             wire = wire_arguments(name, arguments)
             headers = request_headers(meta, idempotency_key)
             body = wrapper && JSON.generate(wrapper == :bare ? wire : wire.fetch(wrapper))
+            @route = ProxyRouting.route_for(name)
             response = @connection.run_request(verb.downcase.to_sym, url_for(path, wire["id"]), body, headers)
             handle(response, name)
           end

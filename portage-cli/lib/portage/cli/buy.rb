@@ -4,6 +4,7 @@ require "json"
 require "portage/ucp"
 require "portage/ucp/client"
 require "portage/ucp/journal"
+require_relative "secure_url"
 require_relative "agent_profile_url"
 require_relative "payment_methods"
 require_relative "setting"
@@ -140,8 +141,7 @@ module Portage
                      quote_total: nil, quote_currency: nil, quote_store: nil, quote_title: nil,
                      quote_id: nil)
         # rubocop:enable Metrics/ParameterLists, Metrics/MethodLength, Metrics/AbcSize
-        raw = url.to_s.strip
-        @uri = URI.parse(raw =~ %r{\Ahttps?://}i ? raw : "https://#{raw}")
+        @uri = SecureUrl.parse(url)
         @query = query
         @qty = qty
         @payment_token = payment_token
@@ -168,12 +168,30 @@ module Portage
         @decisions = {}
       end
 
+      class UntrustedConnection < StandardError; end
+      private_constant :UntrustedConnection
+
       # Link `type`s that are never the checkout — see #checkout_url_of.
       POLICY_LINK_TYPES = /policy|policies|terms|contact|privacy|legal|imprint/i
 
       def call
-        return handoff_only_report if handoff_only?
+        handoff_only? ? handoff_only_report : buy_from_store
+      rescue UntrustedConnection
+        untrusted_connection_report
+      rescue Portage::Ucp::Client::InsecureEndpointError
+        untrusted_connection_report(insecure_endpoint: true)
+      end
 
+      # A REST refusal's message is already the store's own text led by its HTTP
+      # status; an MCP refusal's is the whole envelope, so #summary. Shared with
+      # Ask, so every command prints a store's refusal the same way.
+      def self.server_error_text(error)
+        error.message.start_with?("HTTP ") ? error.message : error.summary
+      end
+
+      private
+
+      def buy_from_store
         session = discover(@uri)
         return native_flow(session) if session
 
@@ -191,15 +209,6 @@ module Portage
         platform = Portage::Ucp::Resolver.detect_platform(body, headers)
         adapter_flow(platform) || dead_end
       end
-
-      # A REST refusal's message is already the store's own text led by its HTTP
-      # status; an MCP refusal's is the whole envelope, so #summary. Shared with
-      # Ask, so every command prints a store's refusal the same way.
-      def self.server_error_text(error)
-        error.message.start_with?("HTTP ") ? error.message : error.summary
-      end
-
-      private
 
       # --- Step 0: hand-off-only hosts (Tier C) ---
 
@@ -275,8 +284,34 @@ module Portage
         # gets, so this warns instead.
         warn "portage: #{url} serves a UCP manifest this client couldn't parse (#{e.message})"
         nil
-      rescue Portage::Ucp::Client::DiscoveryError
+      rescue Portage::Ucp::Client::InsecureEndpointError
+        raise
+      rescue Portage::Ucp::Client::DiscoveryError => e
+        raise UntrustedConnection if bad_certificate?(e)
+
+        warn "portage: #{e.message}" if e.is_a?(Portage::Ucp::Client::EndpointError)
         nil
+      end
+
+      # The HTTP libraries wrap the OpenSSL error, some of them twice.
+      def bad_certificate?(error)
+        error && (error.message.include?("certificate verify failed") || bad_certificate?(error.cause))
+      end
+
+      # Whoever answered couldn't prove it's the store, which is what a
+      # poisoned DNS record or a hostile Wi-Fi network looks like from here.
+      # So no hand-off either: a browser would be sent to the same server.
+      def untrusted_connection_report(insecure_endpoint: false)
+        why = if insecure_endpoint
+                "#{@uri.host} takes checkouts over plain http, which anyone on the network could read or answer. " \
+                  "Nothing was paid. Buy from another store."
+              else
+                "The server answering for #{@uri.host} couldn't prove it is #{@uri.host} (its https certificate " \
+                  "failed). Nothing was paid. The store's certificate may have lapsed, but on public Wi-Fi it can " \
+                  "mean someone is redirecting you. Don't click past a browser warning; try again on a network " \
+                  "you trust."
+              end
+        build_report(source: "none", outcome: "untrusted_connection", browse: false, checkout: false, message: why)
       end
 
       def native_flow(session)
@@ -286,7 +321,9 @@ module Portage
           catalog_only(session)
         end
       rescue Portage::Ucp::Client::MissingAgentProfileError, Portage::Ucp::Client::UnsupportedWireShapeError,
-             Portage::Ucp::Client::ServerError, MCP::Client::RequestHandlerError => e
+             Portage::Ucp::Client::ServerError, MCP::Client::RequestHandlerError, Faraday::SSLError => e
+        raise UntrustedConnection if bad_certificate?(e)
+
         native_flow_error_report(e)
       end
 
@@ -328,7 +365,7 @@ module Portage
       # actually built. There's no checkout here — the call that failed is
       # what would have created one.
       def server_error_report(error)
-        url = error.continue_url
+        url = browser_link(error.continue_url)
         build_report(
           source: "native_ucp", outcome: "store_refused", browse: true, checkout: false, checkout_url: url,
           message: "#{@uri} couldn't complete this: #{server_error_text(error)}#{url && " — finish it at #{url}"}"
@@ -1665,7 +1702,14 @@ module Portage
       # the report and the message both then say there's nowhere to go
       # instead of pointing somewhere useless.
       def checkout_url_of(checkout)
-        checkout["continue_url"] || checkout_link_url(checkout)
+        browser_link(checkout["continue_url"] || checkout_link_url(checkout))
+      end
+
+      # The shopper pays on this page, so it's never handed over as http.
+      def browser_link(url)
+        url.to_s.match?(/\Ahttp:/i) ? SecureUrl.parse(url).to_s : url
+      rescue URI::Error
+        nil
       end
 
       def checkout_link_url(checkout)

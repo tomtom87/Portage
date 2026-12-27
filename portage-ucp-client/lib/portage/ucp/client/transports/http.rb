@@ -33,10 +33,12 @@ module Portage
           #   own proxy handling. Accepts anything
           #   `Faraday::Connection#proxy=`/`Faraday::ProxyOptions.from`
           #   accepts — a bare URL string is the common case.
+          #   Without it, ProxyRouting applies the process-wide ProxyConfig.
           def initialize(url:, headers: {}, proxy: nil)
+            @route = :store
             @client = ::MCP::Client.new(
               transport: ::MCP::Client::HTTP.new(url: url, headers: Client.with_user_agent(headers)) do |faraday|
-                faraday.proxy = proxy if proxy
+                proxy ? faraday.proxy = proxy : faraday.use(ProxyRouting, route: -> { @route })
               end
             )
             @client.connect
@@ -53,12 +55,15 @@ module Portage
             idempotency_key = arguments[:idempotency_key] || arguments["idempotency_key"]
             wire = wire_arguments(name, arguments)
             wire["meta"] = wire_meta(meta, idempotency_key)
+            @route = ProxyRouting.route_for(name)
             response = @client.call_tool(name: name, arguments: wire)
             ToolResult.extract(response, symbol_keys: false)
           rescue ServerError, MCP::Client::RequestHandlerError => e
             raise permission_error(e) if name == "complete_checkout" && permission_refusal?(e.message)
 
             raise
+          ensure
+            @route = :store
           end
 
           private
