@@ -1069,12 +1069,111 @@ RSpec.describe Portage::Cli::Buy do
       end
     end
 
-    it "reports a purchase even when the store's reply to the payment is malformed" do
-      [nil, [],
-       { "line_items" => "x", "totals" => 5, "currency" => {}, "status" => "completed" }].each_with_index do |reply, i|
-        report, = buy(checkout: priced_checkout.merge("id" => "chk_m#{i}"), completed: reply)
+    it "reports a purchase even when the rest of the store's reply to the payment is malformed" do
+      reply = { "line_items" => "x", "totals" => 5, "currency" => {}, "status" => "completed" }
+      report, = buy(checkout: priced_checkout, completed: reply)
 
-        expect(report).to include(outcome: "purchased", warnings: [/didn't report a final total/])
+      expect(report).to include(outcome: "purchased", warnings: [/didn't report a final total/])
+    end
+
+    describe "a completion the store didn't confirm" do
+      let(:transaction_log) { Portage::Ucp::Support::TransactionLog.new }
+      let(:linked_checkout) do
+        priced_checkout.merge("links" => [{ "type" => "checkout", "url" => "https://shop.example/checkout/chk_1" }])
+      end
+      let(:declined) { [{ "type" => "error", "code" => "payment_failed", "content" => "Card declined." }] }
+      let(:in_progress) { priced_checkout.merge("status" => "complete_in_progress") }
+
+      before { allow(Portage::Cli::Completion).to receive(:sleep) }
+
+      def buy_then_poll(completed, *polls)
+        session = fake_session(advertises_checkout: true, checkout: linked_checkout, completed: completed)
+        answers = polls.dup
+        allow(session).to receive(:get_checkout) do
+          answer = answers.size > 1 ? answers.shift : answers.first
+          answer.is_a?(Exception) ? raise(answer) : answer
+        end
+        allow(Portage::Ucp::Client).to receive(:discover).and_return(session)
+        report = described_class.new(url: "shop.example", query: "cold", yes: true, payment_token: "tok_1").call
+        [report, session]
+      end
+
+      def logged = transaction_log.find("portage-buy:shop.example:chk_1")
+
+      it "is payment_failed, handed off with the store's reason, when the checkout is still incomplete" do
+        report, session = buy_then_poll(priced_checkout.merge("status" => "incomplete", "messages" => declined))
+
+        expect(report).to include(outcome: "payment_failed", checkout_url: "https://shop.example/checkout/chk_1")
+        expect(report[:message]).to include("Card declined.", "nothing was bought")
+        expect(session).not_to have_received(:get_checkout)
+        expect(logged).to include("status" => "pending", "settled_by" => "shopper",
+                                  "handoff_reason" => "payment_failed")
+      end
+
+      it "is payment_failed, with the original checkout's link and total, on a UCP error reply" do
+        report, = buy_then_poll({ "ucp" => { "version" => "2026-08-25", "status" => "error" }, "messages" => declined })
+
+        expect(report).to include(outcome: "payment_failed", checkout_id: "chk_1", currency: "USD",
+                                  checkout_url: "https://shop.example/checkout/chk_1")
+        expect(report[:message]).to include("Card declined.")
+      end
+
+      it "offers no link to pay at when the store canceled the checkout" do
+        report, = buy_then_poll(linked_checkout.merge("status" => "canceled"))
+
+        expect(report).to include(outcome: "payment_failed", checkout_url: nil, handoff: nil)
+        expect(logged).to include("status" => "failed")
+      end
+
+      it "doesn't count a refused payment against the rolling cap" do
+        policy("rolling_cap" => { "amount" => 8000, "currency" => "USD", "window_seconds" => 3600 })
+        buy_then_poll(priced_checkout.merge("status" => "incomplete"))
+        second, = buy(checkout: priced_checkout.merge("id" => "chk_2"))
+
+        expect(second[:outcome]).to eq("purchased")
+      end
+
+      it "asks again, never paying twice, and reports the purchase once the store confirms it" do
+        done = priced_checkout.merge("status" => "completed")
+        report, session = buy_then_poll(in_progress, in_progress, done)
+
+        expect(report).to include(outcome: "purchased", checkout_status: "completed")
+        expect(session).to have_received(:complete_checkout).once
+        expect(session).to have_received(:get_checkout).twice
+        expect(logged).to include("status" => "complete")
+      end
+
+      it "is payment_failed when an accepted payment is then refused" do
+        report, = buy_then_poll(in_progress, priced_checkout.merge("status" => "incomplete", "messages" => declined))
+
+        expect(report[:outcome]).to eq("payment_failed")
+      end
+
+      it "is payment_pending, with no link to pay again and counted against the caps, when it stays in progress" do
+        policy("rolling_cap" => { "amount" => 8000, "currency" => "USD", "window_seconds" => 3600 })
+        report, session = buy_then_poll(in_progress)
+        second, = buy(checkout: priced_checkout.merge("id" => "chk_2"))
+
+        expect(report).to include(outcome: "payment_pending", checkout_url: nil, handoff: nil, checkout_id: "chk_1")
+        expect(report[:message]).to include("Don't pay again")
+        expect(session).to have_received(:complete_checkout).once
+        expect(logged).to include("status" => "complete", "amount" => 5000)
+        expect(second[:outcome]).to eq("policy_blocked")
+      end
+
+      it "is payment_pending, counted at the approved total, when the reply is unreadable and so is every check" do
+        [nil, [], { "status" => "someday" }].each do |reply|
+          report, = buy_then_poll(reply, Portage::Ucp::Client::ServerError.new("boom"))
+
+          expect(report).to include(outcome: "payment_pending", checkout_id: "chk_1")
+          expect(logged).to include("status" => "complete", "amount" => 5000, "currency" => "USD")
+        end
+      end
+
+      it "takes the store's word when the reply was unreadable but the check isn't" do
+        report, = buy_then_poll(nil, priced_checkout.merge("status" => "completed"))
+
+        expect(report[:outcome]).to eq("purchased")
       end
     end
 

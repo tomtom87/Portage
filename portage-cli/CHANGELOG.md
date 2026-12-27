@@ -6,6 +6,9 @@ pre-1.0, so APIs may still shift between minor versions.
 
 ## [Unreleased]
 
+- **Fix: `buy` says "Purchased." only when the store confirms the order.** It took every answer to a payment except `requires_escalation` for a purchase, so a declined card could be reported as bought and counted against the spending caps. A payment the store didn't complete is now `payment_failed`, with the store's reason and the checkout link, and doesn't count.
+- **Added: the `payment_pending` outcome.** When a store has accepted a payment but not finished it, or its reply can't be read, `buy` asks for the checkout again for about 10 seconds and never pays twice. If the order still isn't confirmed it reports `payment_pending`, counts the amount against the caps and uses up the quote.
+
 ## [0.20.1] - 2026-12-27
 
 - **Fix: `buy --quote` buys the exact item the quote priced, or nothing.** A quote saved the `--product-id` it was given (often a whole product, or none), and the purchase searched and chose again. If the quoted size sold out, or the store's search order changed, an approved quote could buy another size or another product with no warning. The quote now saves the exact item (`item_id`) and the purchase asks the store for that one only. If it's gone, the run ends in `no_match`, `store_refused` or `checkout_mismatch`.

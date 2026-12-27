@@ -591,6 +591,15 @@ RSpec.describe Portage::Cli do
         expect(calls.length).to eq(1)
       end
 
+      it "spends the quote on a pending payment, so it can't be paid twice" do
+        quote = saved_quote
+        stub_buys(dry_run.merge(outcome: "payment_pending", handoff: nil))
+
+        json_of { described_class.run(["buy", "--quote", quote["quote_id"], "--yes", "--json"]) }
+
+        expect(quotes.find(quote["quote_id"])).to include("used_at")
+      end
+
       it "spends the quote on a hand-off outcome too" do
         quote = saved_quote
         stub_buys(dry_run.merge(outcome: "policy_blocked", handoff: { opened: true, notified: false }))

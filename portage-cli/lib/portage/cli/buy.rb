@@ -15,6 +15,7 @@ require_relative "checks"
 require_relative "checkout_handoff"
 require_relative "money"
 require_relative "final_total"
+require_relative "completion"
 require_relative "notifier"
 require_relative "handoff_only"
 require_relative "handoff_host"
@@ -1260,22 +1261,62 @@ module Portage
         held = held_report(source, products, checkout, warnings)
         return held if held
 
-        completed = recording_transaction(source, checkout) do
-          readable_checkout(session.complete_checkout(checkout_id: checkout["id"], payment_token: @payment_token,
-                                                      meta: agent_meta))
-        end
-        # `complete_checkout` can hand back `requires_escalation` too (e.g.
-        # Shopify's cartSubmitForCompletion result carrying `errors`) — this
-        # used to report "Purchased." unconditionally regardless of
-        # `completed["status"]`, silently misreporting an escalation as a
-        # successful purchase.
-        return escalation_report(source, products, completed, warnings) if decide_escalation(completed, [])[:escalate]
-
-        checkout_report(source, products, completed, outcome: "purchased", message: "Purchased.",
-                                                     warnings: warnings + Array(@unrecorded_warning) +
-                                                               Array(final_total_warning(checkout, completed)))
+        completion_report(source, products, checkout, pay(session, source, checkout), warnings)
       rescue Portage::Ucp::Client::PaymentPermissionError => e
         permission_denied_report(source, products, checkout, warnings, e)
+      end
+
+      # Pays once. An answer that isn't final is followed up with
+      # `get_checkout` (see Completion), never with a second payment.
+      def pay(session, source, checkout)
+        recording_transaction(source, checkout) do
+          paid = session.complete_checkout(checkout_id: checkout["id"], payment_token: @payment_token,
+                                           meta: agent_meta)
+          Completion.settle(readable_checkout(paid)) do
+            readable_checkout(session.get_checkout(checkout_id: checkout["id"], meta: agent_meta))
+          end
+        end
+      end
+
+      # "Purchased." only when the store says `completed`. This once took
+      # every answer but `requires_escalation` for a purchase, so a declined
+      # card was reported as bought.
+      def completion_report(source, products, checkout, completed, warnings)
+        decide_escalation(completed, [])
+        case Completion.verdict(completed)
+        when :escalated then escalation_report(source, products, completed, warnings)
+        when :failed then payment_failed_report(source, products, checkout, completed, warnings)
+        when :pending then payment_pending_report(source, products, checkout, completed, warnings)
+        else
+          checkout_report(source, products, completed, outcome: "purchased", message: "Purchased.",
+                                                       warnings: warnings + Array(@unrecorded_warning) +
+                                                                 Array(final_total_warning(checkout, completed)))
+        end
+      end
+
+      # The store took no payment. An error reply carries no checkout, so
+      # the one that was sent for payment fills in the link and the total.
+      # A canceled checkout can't be paid any more, so it isn't handed off.
+      def payment_failed_report(source, products, checkout, completed, warnings)
+        shown = checkout.merge(completed.compact)
+        shown = shown.merge(checkout.slice("links", "continue_url")) unless checkout_url_of(completed)
+        said = Completion.reason(completed)
+        message = ["The store didn't complete the payment, so nothing was bought.", said && "It said: #{said}"]
+                  .compact.join(" ")
+        return handoff_report(source, products, shown, warnings, outcome: "payment_failed", message: message) unless
+          completed["status"] == "canceled"
+
+        checkout_report(source, products, shown, outcome: "payment_failed", message: message, warnings: warnings)
+      end
+
+      # Neither bought nor refused. No checkout_url and no hand-off: a link
+      # to pay at is how the shopper would end up paying twice.
+      def payment_pending_report(source, products, checkout, completed, warnings)
+        checkout_report(source, products, checkout.merge(completed.compact),
+                        outcome: "payment_pending", warnings: warnings + Array(@unrecorded_warning),
+                        message: "The payment was sent, but the store hasn't confirmed the order yet. Don't pay " \
+                                 "again: look for the store's confirmation email, or ask the store about " \
+                                 "checkout #{checkout['id']}.")
       end
 
       # The approved total is the quote's, or on a run without one the total
@@ -1296,8 +1337,9 @@ module Portage
       #
       # Same shape as Dispatcher's record: reserved `pending` before the
       # store is asked to complete, so a crash mid-charge leaves evidence,
-      # then settled. Only a completion that came back purchased settles as
-      # `complete`, the one status those limits count.
+      # then settled. A purchase settles as `complete`, the one status those
+      # limits count, and so does a payment still pending, which may yet be
+      # taken.
       def recording_transaction(source, checkout)
         return yield unless source == "native_ucp"
 
@@ -1311,7 +1353,7 @@ module Portage
           transaction_log.complete(idempotency_key: key, status: "failed", policy_decision: @decisions[:policy])
           raise
         end
-        settle_transaction(key, completed)
+        settle_transaction(key, checkout, completed)
         completed
       end
 
@@ -1319,14 +1361,16 @@ module Portage
       # spend-cap state never drifts silently, but an escaped exception here
       # would drop the purchase's report and history entry too, so the
       # failure is put on the report as a warning instead.
-      def settle_transaction(key, completed)
-        purchased = Portage::Ucp::Support::Escalation.reason(checkout_status: completed["status"]).nil?
-        transaction_log.complete(idempotency_key: key, status: purchased ? "complete" : "failed",
-                                 amount: checkout_total(completed), currency: completed["currency"],
+      # A reply with no total leaves the approved one on the record.
+      def settle_transaction(key, checkout, completed)
+        spent = %i[purchased pending].include?(Completion.verdict(completed))
+        transaction_log.complete(idempotency_key: key, status: spent ? "complete" : "failed",
+                                 amount: checkout_total(completed) || checkout_total(checkout),
+                                 currency: completed["currency"] || checkout["currency"],
                                  policy_decision: @decisions[:policy])
       rescue StandardError => e
-        @unrecorded_warning = "Purchased, but it couldn't be recorded in the transaction log (#{e.message}), " \
-                              "so your spend policy's rolling cap and velocity limit won't count it."
+        @unrecorded_warning = "The payment was sent, but it couldn't be recorded in the transaction log " \
+                              "(#{e.message}), so your spend policy's rolling cap and velocity limit won't count it."
       end
 
       def transaction_log
